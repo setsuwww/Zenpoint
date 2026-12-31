@@ -206,7 +206,7 @@ const createMockSupabase = () => {
       async signInWithPassword() {
         return {
           data: { user: null, session: null },
-          error: new Error('Supabase belum dikonfigurasi. Atur SUPABASE_URL dan SUPABASE_KEY pada environment.'),
+          error: new Error('Supabase belum dikonfigurasi. Atur SUPABASE_URL dan SUPABASE_SECRET_KEY pada environment.'),
         }
       },
       async signOut() {
@@ -227,7 +227,7 @@ export const useSupabase = () => {
       client = createClient(supabaseUrl, supabaseKey)
     } else {
       if (!warnedMissingSupabase) {
-        console.warn('[AI Studio] SUPABASE_URL/SUPABASE_KEY not set — using local sample data for games and accounts')
+        console.warn('[AI Studio] SUPABASE_URL/SUPABASE_SECRET_KEY not set — using local sample data for games and accounts')
         warnedMissingSupabase = true
       }
       client = createMockSupabase()
