@@ -1,0 +1,75 @@
+media:
+  input: public/images/accounts
+  output: /images/accounts
+
+content:
+  - name: accounts
+    label: Kelola Akun Game
+    type: file
+    path: app/data/accounts.json
+    format: json
+    fields:
+      - name: items
+        label: Daftar Akun Game
+        type: list
+        fields:
+          - name: id
+            label: Kode Akun (Contoh: ML-01)
+            type: string
+            required: true
+          - name: title
+            label: Judul Akun (Contoh: Akun ML Sultan 400 Skin)
+            type: string
+            required: true
+          - name: accountId
+            label: ID & Server Game
+            type: string
+            required: true
+          - name: game
+            label: Pilih Game
+            type: select
+            options:
+              values: [Mobile Legends, Free Fire, PUBG, Valorant, Roblox, Lainnya]
+            required: true
+          - name: coverImage
+            label: Upload Foto Utama Akun
+            type: image
+            required: true
+          - name: price
+            label: Harga Normal (Angka saja, contoh: 250000)
+            type: number
+            required: true
+          - name: isPromo
+            label: Aktifkan Harga Promo?
+            type: boolean
+            default: false
+          - name: promoPrice
+            label: Harga Promo (Isi jika promo aktif)
+            type: number
+          - name: promoLabel
+            label: Label Promo (Contoh: Promo Tahun Baru)
+            type: string
+          - name: isBestAccount
+            label: Tampilkan di Highlight "Akun Terbagus"?
+            type: boolean
+            default: false
+          - name: isPopularGame
+            label: Tampilkan di Highlight "Game Terpopuler"?
+            type: boolean
+            default: false
+          - name: status
+            label: Status Ketersediaan
+            type: select
+            default: available
+            options:
+              values:
+                - value: available
+                  label: Tersedia (Tampil di Katalog)
+                - value: sold
+                  label: Terjual (Pindah ke Riwayat Sold)
+          - name: soldDate
+            label: Tanggal Terjual (Isi jika status Terjual)
+            type: string
+          - name: description
+            label: Spesifikasi Lengkap Akun
+            type: text

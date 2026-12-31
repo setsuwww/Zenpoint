@@ -1,0 +1,34 @@
+[
+  {
+    "id": "acc-001",
+    "title": "Akun ML Sultan 450 Skin Collector",
+    "accountId": "12345678 (2021)",
+    "game": "Mobile Legends",
+    "coverImage": "/images/accounts/ml-01.jpg",
+    "price": 500000,
+    "isPromo": true,
+    "promoPrice": 350000,
+    "promoLabel": "Promo Gajian",
+    "isBestAccount": true,
+    "isPopularGame": true,
+    "status": "available",
+    "soldDate": "",
+    "description": "Full emblem, recall tas-tas, winrate 65%."
+  },
+  {
+    "id": "acc-002",
+    "title": "Akun FF Old Season 2",
+    "accountId": "87654321",
+    "game": "Free Fire",
+    "coverImage": "/images/accounts/ff-01.jpg",
+    "price": 250000,
+    "isPromo": false,
+    "promoPrice": null,
+    "promoLabel": "",
+    "isBestAccount": false,
+    "isPopularGame": true,
+    "status": "sold",
+    "soldDate": "30 Des 2026",
+    "description": "Bundel old lengkap, akun aman siap ganti data."
+  }
+]
