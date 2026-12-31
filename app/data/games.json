@@ -1,0 +1,37 @@
+[
+  {
+    "id": "game-ml",
+    "name": "Mobile Legends",
+    "genre": "MOBA",
+    "icon_url": "/images/games/mobile-legends.jpg",
+    "created_at": "2026-12-01T08:00:00.000Z"
+  },
+  {
+    "id": "game-val",
+    "name": "Valorant",
+    "genre": "FPS",
+    "icon_url": "/images/games/valorant.jpg",
+    "created_at": "2026-12-02T08:00:00.000Z"
+  },
+  {
+    "id": "game-pubg",
+    "name": "PUBG Mobile",
+    "genre": "Battle Royale",
+    "icon_url": "/images/games/pubg-mobile.jpg",
+    "created_at": "2026-12-03T08:00:00.000Z"
+  },
+  {
+    "id": "game-ff",
+    "name": "Free Fire",
+    "genre": "Battle Royale",
+    "icon_url": "/images/games/free-fire.jpg",
+    "created_at": "2026-12-04T08:00:00.000Z"
+  },
+  {
+    "id": "game-rbx",
+    "name": "Roblox",
+    "genre": "Sandbox",
+    "icon_url": "/images/games/roblox.jpg",
+    "created_at": "2026-12-05T08:00:00.000Z"
+  }
+]

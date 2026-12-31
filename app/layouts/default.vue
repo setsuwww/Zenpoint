@@ -1,64 +1,153 @@
 <script setup>
+import {
+  Sun,
+  Moon,
+  Plus,
+  Menu,
+  X,
+  ShieldCheck,
+  LayoutGrid,
+} from 'lucide-vue-next'
+
 const user = useAuthUser()
+const { isDark, toggleTheme } = useTheme()
+const route = useRoute()
+const mobileMenuOpen = ref(false)
+
+const navItems = [
+  { label: 'Beranda', to: '/' },
+  { label: 'Katalog', to: '/katalog' },
+  { label: 'Promo', to: '/promo' },
+  { label: 'Terjual', to: '/sold' },
+  { label: 'QRIS', to: '/kontak' },
+]
+
+const isActive = (path) => {
+  if (path === '/') return route.path === '/'
+  return route.path.startsWith(path)
+}
+
+watch(() => route.path, () => {
+  mobileMenuOpen.value = false
+})
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
-    <!-- Navbar -->
-    <header class="sticky top-0 z-50 bg-slate-900/90 backdrop-blur border-b border-slate-800">
-      <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
-        <!-- Logo -->
-        <NuxtLink to="/" class="text-xl font-extrabold tracking-tight text-emerald-400">
-          ZEN<span class="text-white">POINT</span>
+  <div class="min-h-screen zen-surface text-slate-900 dark:text-slate-50 flex flex-col transition-colors duration-200">
+    <!-- Sticky Frosted Glass Navbar -->
+    <header class="sticky top-0 z-50 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <!-- Brand Wordmark -->
+        <NuxtLink
+          to="/"
+          class="flex items-center gap-2.5 text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson-500 rounded-lg"
+        >
+          <span class="w-8 h-8 rounded-xl bg-crimson-600 text-white grid place-items-center shadow-sm shadow-crimson-500/25">
+            <ShieldCheck class="w-4 h-4" />
+          </span>
+          <span>ZEN <span class="text-crimson-600 dark:text-crimson-400">POIN</span></span>
         </NuxtLink>
 
-        <!-- Menu Navigasi -->
-        <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-300">
-          <NuxtLink to="/" active-class="text-emerald-400 font-semibold" class="hover:text-white transition">
-            Highlight
-          </NuxtLink>
-          <NuxtLink to="/katalog" active-class="text-emerald-400 font-semibold" class="hover:text-white transition">
-            Akun Reguler
-          </NuxtLink>
-          <NuxtLink to="/promo" active-class="text-emerald-400 font-semibold" class="hover:text-white transition">
-            Promo 🔥
-          </NuxtLink>
-          <NuxtLink to="/sold" active-class="text-emerald-400 font-semibold" class="hover:text-white transition">
-            Terjual
-          </NuxtLink>
-          <NuxtLink to="/kontak" active-class="text-emerald-400 font-semibold" class="hover:text-white transition">
-            QRIS & Admin
+        <!-- Centered Pill-Tabs Navigation -->
+        <nav
+          aria-label="Navigasi utama"
+          class="hidden md:flex items-center gap-1 p-1 rounded-full bg-slate-100/90 dark:bg-slate-950/60 border border-slate-200/80 dark:border-purple-900/40"
+        >
+          <NuxtLink
+            v-for="item in navItems"
+            :key="item.to"
+            :to="item.to"
+            class="px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap shrink-0 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson-500"
+            :class="isActive(item.to)
+              ? 'bg-white dark:bg-purple-950/90 text-slate-900 dark:text-slate-50 shadow-sm dark:shadow-none dark:ring-1 dark:ring-purple-700/50'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'"
+          >
+            {{ item.label }}
           </NuxtLink>
         </nav>
 
-        <!-- Tombol Add Account (Admin) -->
-        <NuxtLink
-          to="/admin"
-          class="px-4 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2"
-          :class="user ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400' : 'bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700'"
-        >
-          <span>{{ user ? '+ Kelola Akun' : 'Add Account' }}</span>
-        </NuxtLink>
+        <!-- Right Controls -->
+        <div class="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            @click="toggleTheme"
+            :aria-label="isDark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'"
+            class="w-10 h-10 rounded-full grid place-items-center bg-slate-100/90 dark:bg-slate-950/60 border border-slate-200/80 dark:border-purple-900/40 text-slate-700 dark:text-slate-200 hover:border-crimson-500/50 hover:text-crimson-600 dark:hover:text-crimson-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson-500"
+          >
+            <Sun v-if="isDark" class="w-4 h-4" />
+            <Moon v-else class="w-4 h-4" />
+          </button>
+
+          <NuxtLink
+            to="/admin"
+            class="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap shrink-0 transition-all duration-200 bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 text-white shadow-sm shadow-crimson-500/20 dark:shadow-[0_0_20px_rgba(225,29,72,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950"
+          >
+            <LayoutGrid v-if="user" class="w-4 h-4" />
+            <Plus v-else class="w-4 h-4" />
+            <span>{{ user ? 'Panel Admin' : 'Add Account' }}</span>
+          </NuxtLink>
+
+          <button
+            type="button"
+            @click="mobileMenuOpen = !mobileMenuOpen"
+            :aria-label="mobileMenuOpen ? 'Tutup menu' : 'Buka menu'"
+            class="md:hidden w-10 h-10 rounded-full grid place-items-center bg-slate-100/90 dark:bg-slate-950/60 border border-slate-200/80 dark:border-purple-900/40 text-slate-700 dark:text-slate-200"
+          >
+            <X v-if="mobileMenuOpen" class="w-5 h-5" />
+            <Menu v-else class="w-5 h-5" />
+          </button>
+        </div>
       </div>
 
-      <!-- Menu Mobile (HP) -->
-      <nav class="md:hidden flex items-center justify-around border-t border-slate-800 py-2 text-xs text-slate-300 bg-slate-900">
-        <NuxtLink to="/" active-class="text-emerald-400 font-bold">Home</NuxtLink>
-        <NuxtLink to="/katalog" active-class="text-emerald-400 font-bold">Katalog</NuxtLink>
-        <NuxtLink to="/promo" active-class="text-emerald-400 font-bold">Promo</NuxtLink>
-        <NuxtLink to="/sold" active-class="text-emerald-400 font-bold">Terjual</NuxtLink>
-        <NuxtLink to="/kontak" active-class="text-emerald-400 font-bold">QRIS/WA</NuxtLink>
-      </nav>
+      <!-- Mobile Dropdown Drawer -->
+      <div
+        v-if="mobileMenuOpen"
+        class="md:hidden border-t border-slate-200/80 dark:border-purple-900/40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl px-4 py-4 space-y-2"
+      >
+        <nav class="flex flex-col gap-1">
+          <NuxtLink
+            v-for="item in navItems"
+            :key="item.to"
+            :to="item.to"
+            class="px-4 py-2.5 rounded-xl text-sm font-medium transition-colors"
+            :class="isActive(item.to)
+              ? 'bg-purple-100/80 dark:bg-purple-950/80 text-slate-900 dark:text-slate-50'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60'"
+          >
+            {{ item.label }}
+          </NuxtLink>
+        </nav>
+        <NuxtLink
+          to="/admin"
+          class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-sm font-semibold bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 text-white transition-colors"
+        >
+          <LayoutGrid v-if="user" class="w-4 h-4" />
+          <Plus v-else class="w-4 h-4" />
+          <span>{{ user ? 'Panel Admin' : 'Add Account' }}</span>
+        </NuxtLink>
+      </div>
     </header>
 
-    <!-- Konten Halaman -->
-    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-8">
+    <!-- Main Page Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
       <slot />
     </main>
 
-    <!-- Footer -->
-    <footer class="border-t border-slate-800 py-6 text-center text-xs text-slate-500">
-      &copy; {{ new Date().getFullYear() }} Zenpoint Store. Transaksi aman langsung via WhatsApp Admin.
+    <!-- Minimal Footer -->
+    <footer class="border-t border-slate-200/80 dark:border-purple-900/40 bg-white/50 dark:bg-slate-950/60 backdrop-blur-xl">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-600 dark:text-slate-400">
+        <div class="flex items-center gap-2">
+          <span class="font-bold tracking-tight text-slate-900 dark:text-slate-100">ZEN POIN</span>
+          <span aria-hidden="true">·</span>
+          <span>Transaksi langsung via WhatsApp Admin dan QRIS resmi.</span>
+        </div>
+        <div class="flex items-center gap-5 text-xs font-medium">
+          <NuxtLink to="/katalog" class="hover:text-crimson-600 dark:hover:text-crimson-400 transition-colors">Katalog</NuxtLink>
+          <NuxtLink to="/promo" class="hover:text-crimson-600 dark:hover:text-crimson-400 transition-colors">Promo</NuxtLink>
+          <NuxtLink to="/sold" class="hover:text-crimson-600 dark:hover:text-crimson-400 transition-colors">Terjual</NuxtLink>
+          <NuxtLink to="/kontak" class="hover:text-crimson-600 dark:hover:text-crimson-400 transition-colors">QRIS & Kontak</NuxtLink>
+        </div>
+      </div>
     </footer>
   </div>
 </template>

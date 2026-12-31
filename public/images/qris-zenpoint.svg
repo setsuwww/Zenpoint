@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 760" width="600" height="760">
+  <rect width="600" height="760" rx="32" fill="#FFFFFF"/>
+  <rect x="20" y="20" width="560" height="720" rx="24" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="2"/>
+  <rect x="20" y="20" width="560" height="12" rx="6" fill="#E11D48"/>
+
+  <!-- Header -->
+  <text x="56" y="88" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="30" font-weight="800" fill="#0F172A" letter-spacing="-0.5">QRIS</text>
+  <text x="544" y="86" text-anchor="end" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#E11D48" letter-spacing="1.5">ZEN POIN STORE</text>
+  <text x="56" y="114" font-family="DM Sans, Arial, sans-serif" font-size="14" fill="#475569">Quick Response Code Indonesian Standard</text>
+
+  <line x1="56" y1="138" x2="544" y2="138" stroke="#CBD5E1" stroke-width="1"/>
+
+  <!-- Merchant -->
+  <text x="300" y="182" text-anchor="middle" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="22" font-weight="700" fill="#0F172A">ZEN POIN DIGITAL</text>
+  <text x="300" y="208" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#64748B">NMID: ID1026000849201</text>
+
+  <!-- QR Frame -->
+  <rect x="118" y="236" width="364" height="364" rx="20" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2"/>
+
+  <!-- Stylized Static QR Matrix -->
+  <g transform="translate(148, 266)" fill="#0F172A">
+    <!-- Top-left finder -->
+    <rect x="0" y="0" width="76" height="76" rx="8"/>
+    <rect x="11" y="11" width="54" height="54" rx="4" fill="#FFFFFF"/>
+    <rect x="22" y="22" width="32" height="32" rx="4" fill="#0F172A"/>
+
+    <!-- Top-right finder -->
+    <rect x="228" y="0" width="76" height="76" rx="8"/>
+    <rect x="239" y="11" width="54" height="54" rx="4" fill="#FFFFFF"/>
+    <rect x="250" y="22" width="32" height="32" rx="4" fill="#0F172A"/>
+
+    <!-- Bottom-left finder -->
+    <rect x="0" y="228" width="76" height="76" rx="8"/>
+    <rect x="11" y="239" width="54" height="54" rx="4" fill="#FFFFFF"/>
+    <rect x="22" y="250" width="32" height="32" rx="4" fill="#0F172A"/>
+
+    <!-- Matrix modules -->
+    <rect x="92" y="8" width="12" height="12" rx="2"/>
+    <rect x="116" y="8" width="12" height="12" rx="2"/>
+    <rect x="140" y="8" width="24" height="12" rx="2"/>
+    <rect x="180" y="8" width="12" height="12" rx="2"/>
+    <rect x="204" y="8" width="12" height="12" rx="2"/>
+
+    <rect x="92" y="32" width="24" height="12" rx="2"/>
+    <rect x="128" y="32" width="12" height="12" rx="2"/>
+    <rect x="164" y="32" width="12" height="12" rx="2"/>
+    <rect x="192" y="32" width="24" height="12" rx="2"/>
+
+    <rect x="92" y="56" width="12" height="12" rx="2"/>
+    <rect x="116" y="56" width="24" height="12" rx="2"/>
+    <rect x="152" y="56" width="24" height="12" rx="2"/>
+    <rect x="188" y="56" width="12" height="12" rx="2"/>
+    <rect x="204" y="56" width="12" height="12" rx="2"/>
+
+    <rect x="8" y="92" width="12" height="24" rx="2"/>
+    <rect x="32" y="92" width="24" height="12" rx="2"/>
+    <rect x="68" y="92" width="12" height="12" rx="2"/>
+    <rect x="96" y="92" width="24" height="12" rx="2"/>
+    <rect x="140" y="92" width="12" height="24" rx="2"/>
+    <rect x="164" y="92" width="24" height="12" rx="2"/>
+    <rect x="204" y="92" width="12" height="24" rx="2"/>
+    <rect x="228" y="92" width="24" height="12" rx="2"/>
+    <rect x="268" y="92" width="24" height="12" rx="2"/>
+
+    <rect x="32" y="116" width="12" height="12" rx="2"/>
+    <rect x="56" y="116" width="24" height="12" rx="2"/>
+    <rect x="92" y="116" width="12" height="12" rx="2"/>
+    <rect x="116" y="116" width="12" height="12" rx="2"/>
+    <rect x="180" y="116" width="12" height="12" rx="2"/>
+    <rect x="228" y="116" width="12" height="24" rx="2"/>
+    <rect x="256" y="116" width="12" height="12" rx="2"/>
+    <rect x="280" y="116" width="12" height="24" rx="2"/>
+
+    <!-- Center emblem -->
+    <rect x="122" y="122" width="60" height="60" rx="12" fill="#E11D48"/>
+    <text x="152" y="160" text-anchor="middle" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="22" font-weight="800" fill="#FFFFFF">ZP</text>
+
+    <rect x="8" y="140" width="24" height="12" rx="2"/>
+    <rect x="44" y="140" width="12" height="24" rx="2"/>
+    <rect x="68" y="140" width="24" height="12" rx="2"/>
+    <rect x="96" y="156" width="12" height="24" rx="2"/>
+    <rect x="196" y="140" width="12" height="24" rx="2"/>
+    <rect x="240" y="156" width="24" height="12" rx="2"/>
+    <rect x="268" y="156" width="12" height="12" rx="2"/>
+
+    <rect x="8" y="180" width="12" height="24" rx="2"/>
+    <rect x="32" y="180" width="24" height="12" rx="2"/>
+    <rect x="68" y="180" width="12" height="24" rx="2"/>
+    <rect x="116" y="192" width="24" height="12" rx="2"/>
+    <rect x="152" y="192" width="12" height="24" rx="2"/>
+    <rect x="180" y="192" width="24" height="12" rx="2"/>
+    <rect x="216" y="180" width="24" height="12" rx="2"/>
+    <rect x="256" y="180" width="12" height="24" rx="2"/>
+    <rect x="280" y="192" width="12" height="12" rx="2"/>
+
+    <rect x="92" y="216" width="24" height="12" rx="2"/>
+    <rect x="128" y="216" width="12" height="24" rx="2"/>
+    <rect x="164" y="216" width="24" height="12" rx="2"/>
+    <rect x="204" y="216" width="12" height="12" rx="2"/>
+    <rect x="228" y="216" width="24" height="24" rx="4" fill="#3B0764"/>
+    <rect x="268" y="216" width="24" height="12" rx="2"/>
+
+    <rect x="92" y="248" width="12" height="24" rx="2"/>
+    <rect x="116" y="248" width="24" height="12" rx="2"/>
+    <rect x="152" y="248" width="12" height="24" rx="2"/>
+    <rect x="180" y="248" width="24" height="12" rx="2"/>
+    <rect x="216" y="256" width="12" height="12" rx="2"/>
+    <rect x="240" y="256" width="24" height="12" rx="2"/>
+    <rect x="280" y="248" width="12" height="24" rx="2"/>
+
+    <rect x="92" y="288" width="24" height="12" rx="2"/>
+    <rect x="128" y="288" width="24" height="12" rx="2"/>
+    <rect x="168" y="288" width="12" height="12" rx="2"/>
+    <rect x="192" y="288" width="24" height="12" rx="2"/>
+    <rect x="228" y="288" width="24" height="12" rx="2"/>
+    <rect x="268" y="288" width="24" height="12" rx="2"/>
+  </g>
+
+  <!-- Footer Note -->
+  <text x="300" y="644" text-anchor="middle" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="14" font-weight="600" fill="#0F172A">Dapat dipindai dari seluruh aplikasi e-wallet &amp; m-banking</text>
+  <text x="300" y="670" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="13" fill="#64748B">Konfirmasi bukti transfer ke WhatsApp Admin setelah pembayaran.</text>
+  <text x="300" y="704" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" fill="#94A3B8">Satu QRIS Untuk Semua Pembayaran</text>
+</svg>
