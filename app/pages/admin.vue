@@ -21,6 +21,8 @@ import {
   Clock,
   Eye,
   EyeOff,
+  Pencil,
+  Star,
 } from 'lucide-vue-next'
 
 useHead({
@@ -54,6 +56,34 @@ const pendingDeleteAccountId = ref(null)
 const pendingDeleteGameId = ref(null)
 const pendingDeleteTutorialId = ref(null)
 const pendingDeleteSocialId = ref(null)
+
+// Edit Mode States
+const editingGameId = ref(null)
+const editingGameName = ref('')
+const existingGameIconUrl = ref('')
+
+const editingAccountId = ref(null)
+const editingAccountTitle = ref('')
+const existingAccountCoverUrl = ref('')
+const editingAccountSoldDate = ref(null)
+
+const editingTutorialId = ref(null)
+const editingTutorialTitle = ref('')
+
+const editingSocialId = ref(null)
+const editingSocialName = ref('')
+
+const scrollToTop = () => {
+  if (import.meta.client) {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+}
+
+const revokeBlobUrl = (url) => {
+  if (url && typeof url === 'string' && url.startsWith('blob:')) {
+    URL.revokeObjectURL(url)
+  }
+}
 
 const showFeedback = (type, message) => {
   feedback.value = { type, message }
@@ -120,56 +150,107 @@ const gameForm = reactive({
 const handleGameIconChange = (event) => {
   const file = event.target?.files?.[0]
   if (!file) return
-  if (gameIconPreview.value) URL.revokeObjectURL(gameIconPreview.value)
+  revokeBlobUrl(gameIconPreview.value)
   gameIconFile.value = file
   gameIconPreview.value = URL.createObjectURL(file)
 }
 
 const clearGameIcon = () => {
-  if (gameIconPreview.value) URL.revokeObjectURL(gameIconPreview.value)
+  revokeBlobUrl(gameIconPreview.value)
+  gameIconFile.value = null
+  gameIconPreview.value = editingGameId.value ? existingGameIconUrl.value : ''
+  if (gameIconInput.value) gameIconInput.value.value = ''
+}
+
+const resetGameForm = () => {
+  editingGameId.value = null
+  editingGameName.value = ''
+  existingGameIconUrl.value = ''
+  gameForm.name = ''
+  revokeBlobUrl(gameIconPreview.value)
   gameIconPreview.value = ''
   gameIconFile.value = null
   if (gameIconInput.value) gameIconInput.value.value = ''
 }
 
-const handleAddGame = async () => {
+const startEditGame = (game) => {
+  pendingDeleteGameId.value = null
+  editingGameId.value = game.id
+  editingGameName.value = game.name || ''
+  existingGameIconUrl.value = game.icon_url || ''
+  gameForm.name = game.name || ''
+  revokeBlobUrl(gameIconPreview.value)
+  gameIconFile.value = null
+  if (gameIconInput.value) gameIconInput.value.value = ''
+  gameIconPreview.value = game.icon_url || ''
+  scrollToTop()
+}
+
+const cancelEditGame = () => {
+  resetGameForm()
+}
+
+const handleSaveGame = async () => {
   const trimmedName = gameForm.name.trim()
   if (!trimmedName) {
     showFeedback('error', 'Masukkan nama game terlebih dahulu.')
     return
   }
-  if (!gameIconFile.value) {
+
+  const isEditing = Boolean(editingGameId.value)
+  if (!isEditing && !gameIconFile.value) {
     showFeedback('error', 'Unggah ikon/logo game terlebih dahulu.')
     return
   }
 
   loadingGame.value = true
   try {
-    const file = gameIconFile.value
-    const fileExt = file.name.split('.').pop() || 'png'
-    const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`
+    let iconUrl = existingGameIconUrl.value
 
-    const { error: uploadError } = await supabase.storage
-      .from('games')
-      .upload(fileName, file)
-    if (uploadError) throw uploadError
+    if (gameIconFile.value) {
+      const file = gameIconFile.value
+      const fileExt = file.name.split('.').pop() || 'png'
+      const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`
 
-    const { data: publicUrlData } = supabase.storage
-      .from('games')
-      .getPublicUrl(fileName)
+      const { error: uploadError } = await supabase.storage
+        .from('games')
+        .upload(fileName, file)
+      if (uploadError) throw uploadError
 
-    const { error: insertError } = await supabase.from('games').insert({
-      name: trimmedName,
-      icon_url: publicUrlData.publicUrl,
-    })
-    if (insertError) throw insertError
+      const { data: publicUrlData } = supabase.storage
+        .from('games')
+        .getPublicUrl(fileName)
+      iconUrl = publicUrlData.publicUrl
+    }
 
-    showFeedback('success', `Game "${trimmedName}" berhasil ditambahkan dan langsung tersedia di dropdown stok & filter.`)
-    gameForm.name = ''
-    clearGameIcon()
+    if (isEditing) {
+      const { error: updateError } = await supabase
+        .from('games')
+        .update({
+          name: trimmedName,
+          icon_url: iconUrl,
+        })
+        .eq('id', editingGameId.value)
+      if (updateError) throw updateError
+
+      showFeedback('success', 'Perubahan berhasil disimpan.')
+    } else {
+      const { error: insertError } = await supabase.from('games').insert({
+        name: trimmedName,
+        icon_url: iconUrl,
+      })
+      if (insertError) throw insertError
+
+      showFeedback('success', `Game "${trimmedName}" berhasil ditambahkan dan langsung tersedia di dropdown stok & filter.`)
+    }
+
+    resetGameForm()
     await refresh()
   } catch (err) {
-    showFeedback('error', `Gagal menambahkan game: ${err?.message || 'terjadi kesalahan.'}`)
+    showFeedback(
+      'error',
+      `${isEditing ? 'Gagal memperbarui game' : 'Gagal menambahkan game'}: ${err?.message || 'terjadi kesalahan.'}`
+    )
   } finally {
     loadingGame.value = false
   }
@@ -182,6 +263,7 @@ const confirmDeleteGame = async (id) => {
     showFeedback('error', 'Gagal menghapus game.')
     return
   }
+  if (editingGameId.value === id) resetGameForm()
   showFeedback('success', 'Game berhasil dihapus dari daftar.')
   await refresh()
 }
@@ -204,6 +286,7 @@ const accountForm = reactive({
   is_best: false,
   is_flash_sale: false,
   flash_sale_price: '',
+  status: 'available',
   description: '',
 })
 
@@ -216,80 +299,159 @@ watch(games, (list) => {
 const handleAccountFileChange = (event) => {
   const file = event.target?.files?.[0]
   if (!file) return
-  if (accountPreviewUrl.value) URL.revokeObjectURL(accountPreviewUrl.value)
+  revokeBlobUrl(accountPreviewUrl.value)
   accountFile.value = file
   accountPreviewUrl.value = URL.createObjectURL(file)
 }
 
 const clearAccountFile = () => {
-  if (accountPreviewUrl.value) URL.revokeObjectURL(accountPreviewUrl.value)
+  revokeBlobUrl(accountPreviewUrl.value)
+  accountFile.value = null
+  accountPreviewUrl.value = editingAccountId.value ? existingAccountCoverUrl.value : ''
+  if (accountFileInput.value) accountFileInput.value.value = ''
+}
+
+const resetAccountForm = () => {
+  editingAccountId.value = null
+  editingAccountTitle.value = ''
+  existingAccountCoverUrl.value = ''
+  editingAccountSoldDate.value = null
+  Object.assign(accountForm, {
+    code: '',
+    title: '',
+    account_id: '',
+    game_id: games.value[0]?.id || '',
+    price: '',
+    is_promo: false,
+    promo_price: '',
+    promo_label: '',
+    is_best: false,
+    is_flash_sale: false,
+    flash_sale_price: '',
+    status: 'available',
+    description: '',
+  })
+  revokeBlobUrl(accountPreviewUrl.value)
   accountPreviewUrl.value = ''
   accountFile.value = null
   if (accountFileInput.value) accountFileInput.value.value = ''
 }
 
-const handleAddAccount = async () => {
+const startEditAccount = (item) => {
+  pendingDeleteAccountId.value = null
+  activeTab.value = 'accounts'
+  editingAccountId.value = item.id
+  editingAccountTitle.value = item.title || item.code || ''
+  existingAccountCoverUrl.value = item.cover_image || ''
+  editingAccountSoldDate.value = item.sold_date || null
+
+  Object.assign(accountForm, {
+    code: item.code || '',
+    title: item.title || '',
+    account_id: item.account_id || '',
+    game_id: getAccountGameId(item) || games.value[0]?.id || '',
+    price: item.price ?? '',
+    is_promo: Boolean(item.is_promo),
+    promo_price: item.promo_price ?? '',
+    promo_label: item.promo_label || '',
+    is_best: Boolean(item.is_best),
+    is_flash_sale: Boolean(item.is_flash_sale),
+    flash_sale_price: item.flash_sale_price ?? '',
+    status: item.status === 'sold' ? 'sold' : 'available',
+    description: item.description || '',
+  })
+
+  revokeBlobUrl(accountPreviewUrl.value)
+  accountFile.value = null
+  if (accountFileInput.value) accountFileInput.value.value = ''
+  accountPreviewUrl.value = item.cover_image || ''
+  scrollToTop()
+}
+
+const cancelEditAccount = () => {
+  resetAccountForm()
+}
+
+const handleSaveAccount = async () => {
   if (!accountForm.game_id) {
     showFeedback('error', 'Tambahkan minimal satu game terlebih dahulu pada tab Kelola Game Baru.')
     return
   }
-  if (!accountFile.value) {
+
+  const isEditing = Boolean(editingAccountId.value)
+  if (!isEditing && !accountFile.value) {
     showFeedback('error', 'Pilih foto sampul akun terlebih dahulu.')
     return
   }
 
   loadingAccount.value = true
   try {
-    const file = accountFile.value
-    const fileExt = file.name.split('.').pop() || 'jpg'
-    const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`
+    let coverImageUrl = existingAccountCoverUrl.value
 
-    const { error: uploadError } = await supabase.storage
-      .from('accounts')
-      .upload(fileName, file)
-    if (uploadError) throw uploadError
+    if (accountFile.value) {
+      const file = accountFile.value
+      const fileExt = file.name.split('.').pop() || 'jpg'
+      const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`
 
-    const { data: publicUrlData } = supabase.storage
-      .from('accounts')
-      .getPublicUrl(fileName)
+      const { error: uploadError } = await supabase.storage
+        .from('accounts')
+        .upload(fileName, file)
+      if (uploadError) throw uploadError
 
-    const { error: insertError } = await supabase.from('accounts').insert({
-      code: accountForm.code,
-      title: accountForm.title,
-      account_id: accountForm.account_id,
+      const { data: publicUrlData } = supabase.storage
+        .from('accounts')
+        .getPublicUrl(fileName)
+      coverImageUrl = publicUrlData.publicUrl
+    }
+
+    const today = new Date().toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    })
+    const nextStatus = accountForm.status === 'sold' ? 'sold' : 'available'
+    const nextSoldDate = nextStatus === 'sold' ? (editingAccountSoldDate.value || today) : null
+
+    const payload = {
+      code: String(accountForm.code || '').trim(),
+      title: String(accountForm.title || '').trim(),
+      account_id: String(accountForm.account_id || '').trim(),
       game_id: accountForm.game_id,
-      cover_image: publicUrlData.publicUrl,
+      cover_image: coverImageUrl,
       price: Number(accountForm.price),
-      is_promo: accountForm.is_promo,
+      is_promo: Boolean(accountForm.is_promo),
       promo_price: accountForm.is_promo && accountForm.promo_price ? Number(accountForm.promo_price) : null,
-      promo_label: accountForm.is_promo ? accountForm.promo_label : null,
-      is_best: accountForm.is_best,
-      is_flash_sale: accountForm.is_flash_sale,
+      promo_label: accountForm.is_promo ? String(accountForm.promo_label || '').trim() || null : null,
+      is_best: Boolean(accountForm.is_best),
+      is_flash_sale: Boolean(accountForm.is_flash_sale),
       flash_sale_price: accountForm.is_flash_sale && accountForm.flash_sale_price ? Number(accountForm.flash_sale_price) : null,
-      status: 'available',
-      description: accountForm.description,
-    })
-    if (insertError) throw insertError
+      status: isEditing ? nextStatus : 'available',
+      sold_date: isEditing ? nextSoldDate : null,
+      description: String(accountForm.description || '').trim(),
+    }
 
-    showFeedback('success', 'Akun baru berhasil disimpan dan dipublikasikan.')
-    Object.assign(accountForm, {
-      code: '',
-      title: '',
-      account_id: '',
-      game_id: games.value[0]?.id || '',
-      price: '',
-      is_promo: false,
-      promo_price: '',
-      promo_label: '',
-      is_best: false,
-      is_flash_sale: false,
-      flash_sale_price: '',
-      description: '',
-    })
-    clearAccountFile()
+    if (isEditing) {
+      const { error: updateError } = await supabase
+        .from('accounts')
+        .update(payload)
+        .eq('id', editingAccountId.value)
+      if (updateError) throw updateError
+
+      showFeedback('success', 'Perubahan berhasil disimpan.')
+    } else {
+      const { error: insertError } = await supabase.from('accounts').insert(payload)
+      if (insertError) throw insertError
+
+      showFeedback('success', 'Akun baru berhasil disimpan dan dipublikasikan.')
+    }
+
+    resetAccountForm()
     await refresh()
   } catch (err) {
-    showFeedback('error', `Gagal menyimpan akun: ${err?.message || 'terjadi kesalahan.'}`)
+    showFeedback(
+      'error',
+      `${isEditing ? 'Gagal memperbarui akun' : 'Gagal menyimpan akun'}: ${err?.message || 'terjadi kesalahan.'}`
+    )
   } finally {
     loadingAccount.value = false
   }
@@ -356,6 +518,7 @@ const confirmDeleteAccount = async (id) => {
     showFeedback('error', 'Gagal menghapus akun.')
     return
   }
+  if (editingAccountId.value === id) resetAccountForm()
   showFeedback('success', 'Akun berhasil dihapus dari daftar.')
   await refresh()
 }
@@ -369,28 +532,57 @@ const tutorialForm = reactive({
   description: '',
 })
 
-const handleAddTutorial = async () => {
+const resetTutorialForm = () => {
+  editingTutorialId.value = null
+  editingTutorialTitle.value = ''
+  Object.assign(tutorialForm, {
+    title: '',
+    game_category: 'Umum / Semua Game',
+    video_url: '',
+    description: '',
+  })
+}
+
+const startEditTutorial = (tut) => {
+  pendingDeleteTutorialId.value = null
+  editingTutorialId.value = tut.id
+  editingTutorialTitle.value = tut.title || ''
+  Object.assign(tutorialForm, {
+    title: tut.title || '',
+    game_category: tut.game_category || 'Umum / Semua Game',
+    video_url: tut.video_url || '',
+    description: tut.description || '',
+  })
+  scrollToTop()
+}
+
+const cancelEditTutorial = () => {
+  resetTutorialForm()
+}
+
+const handleSaveTutorial = async () => {
   if (!tutorialForm.title.trim() || !tutorialForm.video_url.trim()) {
     showFeedback('error', 'Judul panduan dan link video wajib diisi.')
     return
   }
+  const isEditing = Boolean(editingTutorialId.value)
   loadingTutorial.value = true
-  const { error } = await supabase.from('tutorials').insert({
+  const payload = {
     title: tutorialForm.title.trim(),
     game_category: tutorialForm.game_category.trim(),
     video_url: tutorialForm.video_url.trim(),
     description: tutorialForm.description.trim(),
-  })
+  }
+
+  const { error } = isEditing
+    ? await supabase.from('tutorials').update(payload).eq('id', editingTutorialId.value)
+    : await supabase.from('tutorials').insert(payload)
+
   if (error) {
-    showFeedback('error', `Gagal menambah video: ${error.message}`)
+    showFeedback('error', `${isEditing ? 'Gagal memperbarui video' : 'Gagal menambah video'}: ${error.message}`)
   } else {
-    showFeedback('success', 'Video tutorial berhasil ditambahkan!')
-    Object.assign(tutorialForm, {
-      title: '',
-      game_category: 'Umum / Semua Game',
-      video_url: '',
-      description: '',
-    })
+    showFeedback('success', isEditing ? 'Perubahan berhasil disimpan.' : 'Video tutorial berhasil ditambahkan!')
+    resetTutorialForm()
     await refresh()
   }
   loadingTutorial.value = false
@@ -403,6 +595,7 @@ const confirmDeleteTutorial = async (id) => {
     showFeedback('error', 'Gagal menghapus video tutorial.')
     return
   }
+  if (editingTutorialId.value === id) resetTutorialForm()
   showFeedback('success', 'Video tutorial berhasil dihapus.')
   await refresh()
 }
@@ -415,26 +608,54 @@ const socialForm = reactive({
   profile_url: '',
 })
 
-const handleAddSocial = async () => {
+const resetSocialForm = () => {
+  editingSocialId.value = null
+  editingSocialName.value = ''
+  Object.assign(socialForm, {
+    platform: 'TikTok',
+    username: '',
+    profile_url: '',
+  })
+}
+
+const startEditSocial = (soc) => {
+  pendingDeleteSocialId.value = null
+  editingSocialId.value = soc.id
+  editingSocialName.value = soc.username || soc.platform || ''
+  Object.assign(socialForm, {
+    platform: soc.platform || 'TikTok',
+    username: soc.username || '',
+    profile_url: soc.profile_url || '',
+  })
+  scrollToTop()
+}
+
+const cancelEditSocial = () => {
+  resetSocialForm()
+}
+
+const handleSaveSocial = async () => {
   if (!socialForm.username.trim() || !socialForm.profile_url.trim()) {
     showFeedback('error', 'Username dan link profil wajib diisi.')
     return
   }
+  const isEditing = Boolean(editingSocialId.value)
   loadingSocial.value = true
-  const { error } = await supabase.from('socials').insert({
+  const payload = {
     platform: socialForm.platform,
     username: socialForm.username.trim(),
     profile_url: socialForm.profile_url.trim(),
-  })
+  }
+
+  const { error } = isEditing
+    ? await supabase.from('socials').update(payload).eq('id', editingSocialId.value)
+    : await supabase.from('socials').insert(payload)
+
   if (error) {
-    showFeedback('error', `Gagal menambah sosmed: ${error.message}`)
+    showFeedback('error', `${isEditing ? 'Gagal memperbarui sosmed' : 'Gagal menambah sosmed'}: ${error.message}`)
   } else {
-    showFeedback('success', 'Sosmed owner berhasil ditambahkan!')
-    Object.assign(socialForm, {
-      platform: 'TikTok',
-      username: '',
-      profile_url: '',
-    })
+    showFeedback('success', isEditing ? 'Perubahan berhasil disimpan.' : 'Sosmed owner berhasil ditambahkan!')
+    resetSocialForm()
     await refresh()
   }
   loadingSocial.value = false
@@ -447,6 +668,7 @@ const confirmDeleteSocial = async (id) => {
     showFeedback('error', 'Gagal menghapus sosmed.')
     return
   }
+  if (editingSocialId.value === id) resetSocialForm()
   showFeedback('success', 'Sosmed owner berhasil dihapus.')
   await refresh()
 }
@@ -539,8 +761,8 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
-  if (gameIconPreview.value) URL.revokeObjectURL(gameIconPreview.value)
-  if (accountPreviewUrl.value) URL.revokeObjectURL(accountPreviewUrl.value)
+  revokeBlobUrl(gameIconPreview.value)
+  revokeBlobUrl(accountPreviewUrl.value)
 })
 
 const inputClasses =
@@ -735,12 +957,36 @@ const inputClasses =
       <!-- TAB 1: KELOLA GAME BARU -->
       <div v-if="activeTab === 'games'" class="space-y-8">
         <form
-          @submit.prevent="handleAddGame"
-          class="p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none space-y-6"
+          @submit.prevent="handleSaveGame"
+          class="p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border shadow-sm dark:shadow-none space-y-6 transition-all duration-200"
+          :class="editingGameId
+            ? 'border-amber-400/80 dark:border-purple-500/70 ring-1 ring-amber-400/25 dark:ring-purple-500/25'
+            : 'border-slate-200/80 dark:border-purple-900/40'"
         >
-          <div class="flex items-center gap-2.5 pb-4 border-b border-slate-200/80 dark:border-purple-900/30">
-            <Plus class="w-5 h-5 text-crimson-600 dark:text-crimson-400" />
-            <h2 class="text-lg font-bold text-slate-900 dark:text-slate-50">Tambah Game Dinamis</h2>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200/80 dark:border-purple-900/30">
+            <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+              <Pencil v-if="editingGameId" class="w-5 h-5 text-amber-600 dark:text-purple-400 shrink-0" />
+              <Plus v-else class="w-5 h-5 text-crimson-600 dark:text-crimson-400 shrink-0" />
+              <h2 class="text-lg font-bold text-slate-900 dark:text-slate-50 truncate">
+                {{ editingGameId ? `Edit Data ${editingGameName || gameForm.name}` : 'Tambah Game Dinamis' }}
+              </h2>
+              <span
+                v-if="editingGameId"
+                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 dark:bg-purple-950/90 text-amber-800 dark:text-purple-200 border border-amber-300/70 dark:border-purple-700/60"
+              >
+                Mode Edit Aktif
+              </span>
+            </div>
+
+            <button
+              v-if="editingGameId"
+              type="button"
+              @click="cancelEditGame"
+              class="self-start sm:self-auto inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 hover:border-crimson-500/50 transition-colors shrink-0"
+            >
+              <X class="w-3.5 h-3.5" />
+              <span>Batal Edit</span>
+            </button>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -759,7 +1005,7 @@ const inputClasses =
 
             <div class="space-y-1.5">
               <label for="game-icon" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Upload Ikon / Logo Game (1:1)
+                {{ editingGameId ? 'Ganti Ikon Game 1:1 (Opsional)' : 'Upload Ikon / Logo Game (1:1)' }}
               </label>
               <div class="flex items-center gap-2.5">
                 <label
@@ -767,7 +1013,9 @@ const inputClasses =
                   class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-50 dark:bg-slate-950/70 border border-dashed border-slate-300 dark:border-purple-800/70 text-slate-700 dark:text-slate-300 hover:border-crimson-500/70 cursor-pointer transition-colors"
                 >
                   <UploadCloud class="w-4 h-4 text-crimson-600 dark:text-crimson-400 shrink-0" />
-                  <span class="truncate">{{ gameIconFile ? gameIconFile.name : 'Pilih ikon gambar' }}</span>
+                  <span class="truncate">
+                    {{ gameIconFile ? gameIconFile.name : (editingGameId ? 'Pilih ikon baru (opsional)' : 'Pilih ikon gambar') }}
+                  </span>
                 </label>
                 <input
                   id="game-icon"
@@ -795,18 +1043,36 @@ const inputClasses =
               <img :src="gameIconPreview" alt="Pratinjau ikon game" class="w-full h-full object-cover" />
             </div>
             <div class="text-xs text-slate-600 dark:text-slate-400 space-y-0.5">
-              <p class="font-semibold text-slate-900 dark:text-slate-100">Pratinjau Ikon 1:1</p>
-              <p>Akan diunggah ke bucket Storage <span class="font-mono">games</span>.</p>
+              <p class="font-semibold text-slate-900 dark:text-slate-100">
+                {{ editingGameId && !gameIconFile ? 'Ikon Game Saat Ini' : 'Pratinjau Ikon 1:1 Baru' }}
+              </p>
+              <p v-if="editingGameId && !gameIconFile">
+                Biarkan kosong jika tidak ingin mengganti ikon lama.
+              </p>
+              <p v-else>
+                Akan diunggah ke bucket Storage <span class="font-mono">games</span>.
+              </p>
             </div>
           </div>
 
-          <button
-            type="submit"
-            :disabled="loadingGame"
-            class="w-full sm:w-auto px-8 py-3 rounded-full text-sm font-semibold text-white bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 shadow-sm shadow-crimson-500/20 dark:shadow-[0_0_20px_rgba(225,29,72,0.35)] transition-all duration-200 disabled:opacity-50"
-          >
-            {{ loadingGame ? 'Mengunggah & Menyimpan...' : 'Simpan Game Baru' }}
-          </button>
+          <div class="flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              :disabled="loadingGame"
+              class="w-full sm:w-auto px-8 py-3 rounded-full text-sm font-semibold text-white bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 shadow-sm shadow-crimson-500/20 dark:shadow-[0_0_20px_rgba(225,29,72,0.35)] transition-all duration-200 disabled:opacity-50"
+            >
+              {{ loadingGame ? 'Menyimpan...' : (editingGameId ? 'Simpan Perubahan' : 'Simpan Game Baru') }}
+            </button>
+            <button
+              v-if="editingGameId"
+              type="button"
+              @click="cancelEditGame"
+              class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-6 py-3 rounded-full text-sm font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 hover:border-crimson-500/50 transition-colors"
+            >
+              <X class="w-4 h-4" />
+              <span>Batal Edit</span>
+            </button>
+          </div>
         </form>
 
         <!-- Existing Games List -->
@@ -822,7 +1088,10 @@ const inputClasses =
             <div
               v-for="game in games"
               :key="game.id"
-              class="p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-950/60 border border-slate-200/80 dark:border-purple-900/40 flex items-center justify-between gap-3"
+              class="p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-950/60 border flex items-center justify-between gap-3 transition-colors"
+              :class="editingGameId === game.id
+                ? 'border-amber-400/80 dark:border-purple-500/70 ring-1 ring-amber-400/20 dark:ring-purple-500/20'
+                : 'border-slate-200/80 dark:border-purple-900/40'"
             >
               <div class="flex items-center gap-3 min-w-0">
                 <GameIcon
@@ -841,7 +1110,7 @@ const inputClasses =
                 </div>
               </div>
 
-              <div class="shrink-0">
+              <div class="flex items-center gap-1.5 shrink-0">
                 <div v-if="pendingDeleteGameId === game.id" class="flex items-center gap-1.5">
                   <button
                     type="button"
@@ -858,15 +1127,25 @@ const inputClasses =
                     Batal
                   </button>
                 </div>
-                <button
-                  v-else
-                  type="button"
-                  @click="pendingDeleteGameId = game.id"
-                  :aria-label="`Hapus game ${game.name}`"
-                  class="w-9 h-9 rounded-full grid place-items-center text-slate-500 hover:text-crimson-600 hover:bg-crimson-50 dark:hover:bg-crimson-950/50 transition-colors"
-                >
-                  <Trash2 class="w-4 h-4" />
-                </button>
+                <template v-else>
+                  <button
+                    type="button"
+                    @click="startEditGame(game)"
+                    :aria-label="`Edit game ${game.name}`"
+                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:border-crimson-500/50 transition-colors"
+                  >
+                    <Pencil class="w-3.5 h-3.5" />
+                    <span>Edit</span>
+                  </button>
+                  <button
+                    type="button"
+                    @click="pendingDeleteGameId = game.id"
+                    :aria-label="`Hapus game ${game.name}`"
+                    class="w-9 h-9 rounded-full grid place-items-center text-slate-500 hover:text-crimson-600 hover:bg-crimson-50 dark:hover:bg-crimson-950/50 transition-colors"
+                  >
+                    <Trash2 class="w-4 h-4" />
+                  </button>
+                </template>
               </div>
             </div>
           </div>
@@ -876,12 +1155,36 @@ const inputClasses =
       <!-- TAB 2: KELOLA STOK AKUN -->
       <div v-else-if="activeTab === 'accounts'" class="space-y-8">
         <form
-          @submit.prevent="handleAddAccount"
-          class="p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none space-y-6"
+          @submit.prevent="handleSaveAccount"
+          class="p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border shadow-sm dark:shadow-none space-y-6 transition-all duration-200"
+          :class="editingAccountId
+            ? 'border-amber-400/80 dark:border-purple-500/70 ring-1 ring-amber-400/25 dark:ring-purple-500/25'
+            : 'border-slate-200/80 dark:border-purple-900/40'"
         >
-          <div class="flex items-center gap-2.5 pb-4 border-b border-slate-200/80 dark:border-purple-900/30">
-            <Plus class="w-5 h-5 text-crimson-600 dark:text-crimson-400" />
-            <h2 class="text-lg font-bold text-slate-900 dark:text-slate-50">Tambah Stok Akun Baru</h2>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200/80 dark:border-purple-900/30">
+            <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+              <Pencil v-if="editingAccountId" class="w-5 h-5 text-amber-600 dark:text-purple-400 shrink-0" />
+              <Plus v-else class="w-5 h-5 text-crimson-600 dark:text-crimson-400 shrink-0" />
+              <h2 class="text-lg font-bold text-slate-900 dark:text-slate-50 truncate">
+                {{ editingAccountId ? `Edit Data ${editingAccountTitle || accountForm.title}` : 'Tambah Stok Akun Baru' }}
+              </h2>
+              <span
+                v-if="editingAccountId"
+                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 dark:bg-purple-950/90 text-amber-800 dark:text-purple-200 border border-amber-300/70 dark:border-purple-700/60"
+              >
+                Mode Edit Aktif
+              </span>
+            </div>
+
+            <button
+              v-if="editingAccountId"
+              type="button"
+              @click="cancelEditAccount"
+              class="self-start sm:self-auto inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 hover:border-crimson-500/50 transition-colors shrink-0"
+            >
+              <X class="w-3.5 h-3.5" />
+              <span>Batal Edit</span>
+            </button>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -918,14 +1221,18 @@ const inputClasses =
             </div>
 
             <div class="space-y-1.5">
-              <label for="acc-photo" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Foto Sampul (16:9)</label>
+              <label for="acc-photo" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                {{ editingAccountId ? 'Ganti Foto Sampul 16:9 (Opsional)' : 'Foto Sampul (16:9)' }}
+              </label>
               <div class="flex items-center gap-2.5">
                 <label
                   for="acc-photo"
                   class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-50 dark:bg-slate-950/70 border border-dashed border-slate-300 dark:border-purple-800/70 text-slate-700 dark:text-slate-300 hover:border-crimson-500/70 cursor-pointer transition-colors"
                 >
                   <UploadCloud class="w-4 h-4 text-crimson-600 dark:text-crimson-400 shrink-0" />
-                  <span class="truncate">{{ accountFile ? accountFile.name : 'Pilih file gambar' }}</span>
+                  <span class="truncate">
+                    {{ accountFile ? accountFile.name : (editingAccountId ? 'Pilih foto baru (opsional)' : 'Pilih file gambar') }}
+                  </span>
                 </label>
                 <input
                   id="acc-photo"
@@ -948,93 +1255,164 @@ const inputClasses =
             </div>
           </div>
 
-          <div v-if="accountPreviewUrl" class="max-w-sm rounded-2xl overflow-hidden border border-slate-200/80 dark:border-purple-900/40 bg-slate-950 aspect-video">
-            <img
-              :src="accountPreviewUrl"
-              alt="Pratinjau foto akun"
-              decoding="async"
-              class="w-full h-full object-cover"
-            />
+          <div v-if="accountPreviewUrl" class="flex flex-col sm:flex-row sm:items-center gap-4">
+            <div class="w-full sm:w-72 rounded-2xl overflow-hidden border border-slate-200/80 dark:border-purple-900/40 bg-slate-950 aspect-video shrink-0">
+              <img
+                :src="accountPreviewUrl"
+                alt="Pratinjau foto akun"
+                decoding="async"
+                class="w-full h-full object-cover"
+              />
+            </div>
+            <div class="text-xs text-slate-600 dark:text-slate-400 space-y-1">
+              <p class="font-semibold text-slate-900 dark:text-slate-100">
+                {{ editingAccountId && !accountFile ? 'Foto Sampul Saat Ini' : 'Pratinjau Foto Sampul Baru' }}
+              </p>
+              <p v-if="editingAccountId && !accountFile">
+                Tidak perlu upload ulang jika tidak ingin mengganti foto sampul lama.
+              </p>
+              <p v-else>
+                Foto baru akan diunggah ke bucket Storage <span class="font-mono">accounts</span> saat disimpan.
+              </p>
+            </div>
           </div>
 
           <div class="flex flex-wrap gap-6 pt-1">
-              <label class="inline-flex items-center gap-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
-                <input v-model="accountForm.is_promo" type="checkbox" class="w-4 h-4 rounded accent-crimson-600" />
-                <span>Aktifkan Harga Promo</span>
-              </label>
+            <label class="inline-flex items-center gap-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
+              <input v-model="accountForm.is_promo" type="checkbox" class="w-4 h-4 rounded accent-crimson-600" />
+              <span>Aktifkan Harga Promo</span>
+            </label>
 
-              <label class="inline-flex items-center gap-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
-                <input v-model="accountForm.is_flash_sale" type="checkbox" class="w-4 h-4 rounded accent-crimson-600" />
-                <span class="inline-flex items-center gap-1.5">
-                  <Zap class="w-3.5 h-3.5 text-crimson-600 dark:text-crimson-400" />
-                  <span>Masukkan ke Flash Sale</span>
-                </span>
-              </label>
+            <label class="inline-flex items-center gap-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
+              <input v-model="accountForm.is_flash_sale" type="checkbox" class="w-4 h-4 rounded accent-crimson-600" />
+              <span class="inline-flex items-center gap-1.5">
+                <Zap class="w-3.5 h-3.5 text-crimson-600 dark:text-crimson-400" />
+                <span>Masukkan ke Flash Sale</span>
+              </span>
+            </label>
+
+            <label class="inline-flex items-center gap-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
+              <input v-model="accountForm.is_best" type="checkbox" class="w-4 h-4 rounded accent-crimson-600" />
+              <span class="inline-flex items-center gap-1.5">
+                <Star class="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
+                <span>Akun Pilihan Terbaik</span>
+              </span>
+            </label>
+          </div>
+
+          <!-- Status Ketersediaan (Tersedia / Sold Out) saat Mode Edit -->
+          <div
+            v-if="editingAccountId"
+            class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl bg-slate-50/90 dark:bg-slate-950/60 border border-slate-200/80 dark:border-purple-900/40"
+          >
+            <div class="space-y-0.5">
+              <p class="text-sm font-bold text-slate-900 dark:text-slate-50">
+                Status Ketersediaan Akun
+              </p>
+              <p class="text-xs text-slate-600 dark:text-slate-400">
+                Kembalikan ke Tersedia (Relist) jika sebelumnya tidak sengaja ditandai Sold Out.
+              </p>
             </div>
-
-            <div
-              v-if="accountForm.is_promo"
-              class="grid grid-cols-1 md:grid-cols-2 gap-5 p-5 rounded-2xl bg-crimson-50/70 dark:bg-purple-950/30 border border-crimson-200/80 dark:border-crimson-900/40"
-            >
-              <div class="space-y-1.5">
-                <label for="acc-promo-price" class="inline-flex items-center gap-1.5 text-xs font-semibold text-crimson-700 dark:text-crimson-300">
-                  <Tag class="w-3.5 h-3.5" />
-                  <span>Harga Promo (IDR)</span>
-                </label>
-                <input id="acc-promo-price" v-model="accountForm.promo_price" type="number" min="0" required placeholder="350000" :class="inputClasses" />
-              </div>
-              <div class="space-y-1.5">
-                <label for="acc-promo-label" class="block text-xs font-semibold text-crimson-700 dark:text-crimson-300">Label Promo</label>
-                <input id="acc-promo-label" v-model="accountForm.promo_label" placeholder="Contoh: Diskon Akhir Tahun" :class="inputClasses" />
-              </div>
+            <div class="inline-flex items-center gap-1 p-1 rounded-full bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-purple-900/40 self-start sm:self-auto">
+              <button
+                type="button"
+                @click="accountForm.status = 'available'"
+                class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold transition-colors"
+                :class="accountForm.status === 'available'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'"
+              >
+                <RotateCcw class="w-3.5 h-3.5" />
+                <span>Tersedia (Relist)</span>
+              </button>
+              <button
+                type="button"
+                @click="accountForm.status = 'sold'"
+                class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold transition-colors"
+                :class="accountForm.status === 'sold'
+                  ? 'bg-crimson-600 text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'"
+              >
+                <BadgeCheck class="w-3.5 h-3.5" />
+                <span>Sold Out</span>
+              </button>
             </div>
+          </div>
 
-            <div
-              v-if="accountForm.is_flash_sale"
-              class="grid grid-cols-1 md:grid-cols-2 gap-5 p-5 rounded-2xl bg-purple-50/80 dark:bg-crimson-950/25 border border-crimson-300/80 dark:border-crimson-500/40"
-            >
-              <div class="space-y-1.5">
-                <label for="acc-flash-price" class="inline-flex items-center gap-1.5 text-xs font-semibold text-crimson-700 dark:text-crimson-300">
-                  <Zap class="w-3.5 h-3.5" />
-                  <span>Harga Flash Sale (IDR)</span>
-                </label>
-                <input
-                  id="acc-flash-price"
-                  v-model="accountForm.flash_sale_price"
-                  type="number"
-                  min="0"
-                  required
-                  placeholder="299000"
-                  :class="inputClasses"
-                />
-              </div>
-              <div class="flex items-end pb-1">
-                <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  Harga ini akan otomatis diprioritaskan di halaman Beranda, Marketplace, dan Flash Sale selama event berlangsung.
-                </p>
-              </div>
-            </div>
-
+          <div
+            v-if="accountForm.is_promo"
+            class="grid grid-cols-1 md:grid-cols-2 gap-5 p-5 rounded-2xl bg-crimson-50/70 dark:bg-purple-950/30 border border-crimson-200/80 dark:border-crimson-900/40"
+          >
             <div class="space-y-1.5">
-              <label for="acc-desc" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Spesifikasi Lengkap</label>
-              <textarea
-                id="acc-desc"
-                v-model="accountForm.description"
-                rows="3"
+              <label for="acc-promo-price" class="inline-flex items-center gap-1.5 text-xs font-semibold text-crimson-700 dark:text-crimson-300">
+                <Tag class="w-3.5 h-3.5" />
+                <span>Harga Promo (IDR)</span>
+              </label>
+              <input id="acc-promo-price" v-model="accountForm.promo_price" type="number" min="0" required placeholder="350000" :class="inputClasses" />
+            </div>
+            <div class="space-y-1.5">
+              <label for="acc-promo-label" class="block text-xs font-semibold text-crimson-700 dark:text-crimson-300">Label Promo</label>
+              <input id="acc-promo-label" v-model="accountForm.promo_label" placeholder="Contoh: Diskon Akhir Tahun" :class="inputClasses" />
+            </div>
+          </div>
+
+          <div
+            v-if="accountForm.is_flash_sale"
+            class="grid grid-cols-1 md:grid-cols-2 gap-5 p-5 rounded-2xl bg-purple-50/80 dark:bg-crimson-950/25 border border-crimson-300/80 dark:border-crimson-500/40"
+          >
+            <div class="space-y-1.5">
+              <label for="acc-flash-price" class="inline-flex items-center gap-1.5 text-xs font-semibold text-crimson-700 dark:text-crimson-300">
+                <Zap class="w-3.5 h-3.5" />
+                <span>Harga Flash Sale (IDR)</span>
+              </label>
+              <input
+                id="acc-flash-price"
+                v-model="accountForm.flash_sale_price"
+                type="number"
+                min="0"
                 required
-                placeholder="Tuliskan jumlah skin, rank, status email, dan detail penting lainnya..."
+                placeholder="299000"
                 :class="inputClasses"
               />
             </div>
+            <div class="flex items-end pb-1">
+              <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                Harga ini akan otomatis diprioritaskan di halaman Beranda, Marketplace, dan Flash Sale selama event berlangsung.
+              </p>
+            </div>
+          </div>
 
+          <div class="space-y-1.5">
+            <label for="acc-desc" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Spesifikasi Lengkap</label>
+            <textarea
+              id="acc-desc"
+              v-model="accountForm.description"
+              rows="3"
+              required
+              placeholder="Tuliskan jumlah skin, rank, status email, dan detail penting lainnya..."
+              :class="inputClasses"
+            />
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
             <button
               type="submit"
               :disabled="loadingAccount"
               class="w-full sm:w-auto px-8 py-3 rounded-full text-sm font-semibold text-white bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 shadow-sm shadow-crimson-500/20 dark:shadow-[0_0_20px_rgba(225,29,72,0.35)] transition-all duration-200 disabled:opacity-50"
             >
-              {{ loadingAccount ? 'Mengunggah & Menyimpan...' : 'Simpan & Publikasikan' }}
+              {{ loadingAccount ? 'Menyimpan...' : (editingAccountId ? 'Simpan Perubahan' : 'Simpan & Publikasikan') }}
             </button>
-          </form>
+            <button
+              v-if="editingAccountId"
+              type="button"
+              @click="cancelEditAccount"
+              class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-6 py-3 rounded-full text-sm font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 hover:border-crimson-500/50 transition-colors"
+            >
+              <X class="w-4 h-4" />
+              <span>Batal Edit</span>
+            </button>
+          </div>
+        </form>
 
           <!-- Daftar Stok Akun -->
           <section class="p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none space-y-6">
@@ -1105,7 +1483,8 @@ const inputClasses =
               <div
                 v-for="item in filteredAdminAccounts"
                 :key="item.id"
-                class="py-4 first:pt-0 last:pb-0 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                class="py-4 first:pt-0 last:pb-0 flex flex-col lg:flex-row lg:items-center justify-between gap-4 px-2 -mx-2 rounded-2xl transition-colors"
+                :class="editingAccountId === item.id ? 'bg-amber-50/70 dark:bg-purple-950/35 ring-1 ring-amber-400/40 dark:ring-purple-500/40' : ''"
               >
                 <div class="flex items-center gap-4 min-w-0">
                   <div class="relative w-24 aspect-video rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-950 shrink-0 grid place-items-center">
@@ -1146,6 +1525,13 @@ const inputClasses =
                         <Zap class="w-3 h-3" />
                         <span>Flash Sale</span>
                       </span>
+                      <span
+                        v-if="item.is_best"
+                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/50 border border-amber-300/70 dark:border-amber-700/50 text-amber-800 dark:text-amber-300 text-[10px] font-bold"
+                      >
+                        <Star class="w-3 h-3" />
+                        <span>Terbaik</span>
+                      </span>
                     </p>
                   </div>
                 </div>
@@ -1169,6 +1555,15 @@ const inputClasses =
                   >
                     <RotateCcw class="w-3.5 h-3.5" />
                     <span>Relist</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    @click="startEditAccount(item)"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:border-crimson-500/50 transition-colors"
+                  >
+                    <Pencil class="w-3.5 h-3.5" />
+                    <span>Edit</span>
                   </button>
 
                   <template v-if="pendingDeleteAccountId === item.id">
@@ -1222,12 +1617,36 @@ const inputClasses =
         <!-- TAB 3: VIDEO TUTORIAL AMANIN AKUN -->
         <div v-else-if="activeTab === 'tutorials'" class="space-y-8">
           <form
-            @submit.prevent="handleAddTutorial"
-            class="p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none space-y-6"
+            @submit.prevent="handleSaveTutorial"
+            class="p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border shadow-sm dark:shadow-none space-y-6 transition-all duration-200"
+            :class="editingTutorialId
+              ? 'border-amber-400/80 dark:border-purple-500/70 ring-1 ring-amber-400/25 dark:ring-purple-500/25'
+              : 'border-slate-200/80 dark:border-purple-900/40'"
           >
-            <div class="flex items-center gap-2.5 pb-4 border-b border-slate-200/80 dark:border-purple-900/30">
-              <PlayCircle class="w-5 h-5 text-crimson-600 dark:text-crimson-400" />
-              <h2 class="text-lg font-bold text-slate-900 dark:text-slate-50">Tambah Video Tutorial Amanin Akun</h2>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200/80 dark:border-purple-900/30">
+              <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+                <Pencil v-if="editingTutorialId" class="w-5 h-5 text-amber-600 dark:text-purple-400 shrink-0" />
+                <PlayCircle v-else class="w-5 h-5 text-crimson-600 dark:text-crimson-400 shrink-0" />
+                <h2 class="text-lg font-bold text-slate-900 dark:text-slate-50 truncate">
+                  {{ editingTutorialId ? `Edit Data ${editingTutorialTitle || tutorialForm.title}` : 'Tambah Video Tutorial Amanin Akun' }}
+                </h2>
+                <span
+                  v-if="editingTutorialId"
+                  class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 dark:bg-purple-950/90 text-amber-800 dark:text-purple-200 border border-amber-300/70 dark:border-purple-700/60"
+                >
+                  Mode Edit Aktif
+                </span>
+              </div>
+
+              <button
+                v-if="editingTutorialId"
+                type="button"
+                @click="cancelEditTutorial"
+                class="self-start sm:self-auto inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 hover:border-crimson-500/50 transition-colors shrink-0"
+              >
+                <X class="w-3.5 h-3.5" />
+                <span>Batal Edit</span>
+              </button>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -1250,13 +1669,24 @@ const inputClasses =
               <textarea id="tut-desc" v-model="tutorialForm.description" rows="2" placeholder="Langkah singkat yang perlu diperhatikan pembeli..." :class="inputClasses" />
             </div>
 
-            <button
-              type="submit"
-              :disabled="loadingTutorial"
-              class="w-full sm:w-auto px-8 py-3 rounded-full text-sm font-semibold text-white bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 shadow-sm shadow-crimson-500/20 transition-all duration-200 disabled:opacity-50"
-            >
-              {{ loadingTutorial ? 'Menyimpan...' : 'Simpan Video Tutorial' }}
-            </button>
+            <div class="flex flex-wrap items-center gap-3">
+              <button
+                type="submit"
+                :disabled="loadingTutorial"
+                class="w-full sm:w-auto px-8 py-3 rounded-full text-sm font-semibold text-white bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 shadow-sm shadow-crimson-500/20 transition-all duration-200 disabled:opacity-50"
+              >
+                {{ loadingTutorial ? 'Menyimpan...' : (editingTutorialId ? 'Simpan Perubahan' : 'Simpan Video Tutorial') }}
+              </button>
+              <button
+                v-if="editingTutorialId"
+                type="button"
+                @click="cancelEditTutorial"
+                class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-6 py-3 rounded-full text-sm font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 hover:border-crimson-500/50 transition-colors"
+              >
+                <X class="w-4 h-4" />
+                <span>Batal Edit</span>
+              </button>
+            </div>
           </form>
 
           <section class="p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 space-y-5">
@@ -1271,7 +1701,8 @@ const inputClasses =
               <div
                 v-for="tut in tutorials"
                 :key="tut.id"
-                class="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                class="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-2 -mx-2 rounded-2xl transition-colors"
+                :class="editingTutorialId === tut.id ? 'bg-amber-50/70 dark:bg-purple-950/35 ring-1 ring-amber-400/40 dark:ring-purple-500/40' : ''"
               >
                 <div class="space-y-1 min-w-0">
                   <span class="inline-block px-2.5 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-200 text-[11px] font-semibold">
@@ -1282,6 +1713,15 @@ const inputClasses =
                 </div>
 
                 <div class="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    @click="startEditTutorial(tut)"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:border-crimson-500/50 transition-colors"
+                  >
+                    <Pencil class="w-3.5 h-3.5" />
+                    <span>Edit</span>
+                  </button>
+
                   <template v-if="pendingDeleteTutorialId === tut.id">
                     <button
                       type="button"
@@ -1316,12 +1756,36 @@ const inputClasses =
         <!-- TAB 4: SOSMED OWNER -->
         <div v-else-if="activeTab === 'socials'" class="space-y-8">
           <form
-            @submit.prevent="handleAddSocial"
-            class="p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none space-y-6"
+            @submit.prevent="handleSaveSocial"
+            class="p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border shadow-sm dark:shadow-none space-y-6 transition-all duration-200"
+            :class="editingSocialId
+              ? 'border-amber-400/80 dark:border-purple-500/70 ring-1 ring-amber-400/25 dark:ring-purple-500/25'
+              : 'border-slate-200/80 dark:border-purple-900/40'"
           >
-            <div class="flex items-center gap-2.5 pb-4 border-b border-slate-200/80 dark:border-purple-900/30">
-              <Share2 class="w-5 h-5 text-crimson-600 dark:text-crimson-400" />
-              <h2 class="text-lg font-bold text-slate-900 dark:text-slate-50">Tambah Sosmed Owner</h2>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200/80 dark:border-purple-900/30">
+              <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+                <Pencil v-if="editingSocialId" class="w-5 h-5 text-amber-600 dark:text-purple-400 shrink-0" />
+                <Share2 v-else class="w-5 h-5 text-crimson-600 dark:text-crimson-400 shrink-0" />
+                <h2 class="text-lg font-bold text-slate-900 dark:text-slate-50 truncate">
+                  {{ editingSocialId ? `Edit Data ${editingSocialName || socialForm.username}` : 'Tambah Sosmed Owner' }}
+                </h2>
+                <span
+                  v-if="editingSocialId"
+                  class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 dark:bg-purple-950/90 text-amber-800 dark:text-purple-200 border border-amber-300/70 dark:border-purple-700/60"
+                >
+                  Mode Edit Aktif
+                </span>
+              </div>
+
+              <button
+                v-if="editingSocialId"
+                type="button"
+                @click="cancelEditSocial"
+                class="self-start sm:self-auto inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 hover:border-crimson-500/50 transition-colors shrink-0"
+              >
+                <X class="w-3.5 h-3.5" />
+                <span>Batal Edit</span>
+              </button>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -1344,13 +1808,24 @@ const inputClasses =
               </div>
             </div>
 
-            <button
-              type="submit"
-              :disabled="loadingSocial"
-              class="w-full sm:w-auto px-8 py-3 rounded-full text-sm font-semibold text-white bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 shadow-sm shadow-crimson-500/20 transition-all duration-200 disabled:opacity-50"
-            >
-              {{ loadingSocial ? 'Menyimpan...' : 'Simpan Sosmed' }}
-            </button>
+            <div class="flex flex-wrap items-center gap-3">
+              <button
+                type="submit"
+                :disabled="loadingSocial"
+                class="w-full sm:w-auto px-8 py-3 rounded-full text-sm font-semibold text-white bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 shadow-sm shadow-crimson-500/20 transition-all duration-200 disabled:opacity-50"
+              >
+                {{ loadingSocial ? 'Menyimpan...' : (editingSocialId ? 'Simpan Perubahan' : 'Simpan Sosmed') }}
+              </button>
+              <button
+                v-if="editingSocialId"
+                type="button"
+                @click="cancelEditSocial"
+                class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-6 py-3 rounded-full text-sm font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 hover:border-crimson-500/50 transition-colors"
+              >
+                <X class="w-4 h-4" />
+                <span>Batal Edit</span>
+              </button>
+            </div>
           </form>
 
           <section class="p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 space-y-5">
@@ -1365,7 +1840,10 @@ const inputClasses =
               <div
                 v-for="soc in socials"
                 :key="soc.id"
-                class="p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-950/60 border border-slate-200/80 dark:border-purple-900/40 flex items-center justify-between gap-3"
+                class="p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-950/60 border flex items-center justify-between gap-3 transition-colors"
+                :class="editingSocialId === soc.id
+                  ? 'border-amber-400/80 dark:border-purple-500/70 ring-1 ring-amber-400/20 dark:ring-purple-500/20'
+                  : 'border-slate-200/80 dark:border-purple-900/40'"
               >
                 <div class="min-w-0 space-y-0.5">
                   <span class="text-[11px] font-bold uppercase tracking-wider text-purple-700 dark:text-purple-400">
@@ -1375,7 +1853,7 @@ const inputClasses =
                   <p class="text-xs text-slate-500 dark:text-slate-400 truncate">{{ soc.profile_url }}</p>
                 </div>
 
-                <div class="shrink-0">
+                <div class="flex items-center gap-1.5 shrink-0">
                   <div v-if="pendingDeleteSocialId === soc.id" class="flex items-center gap-1.5">
                     <button
                       type="button"
@@ -1392,15 +1870,25 @@ const inputClasses =
                       Batal
                     </button>
                   </div>
-                  <button
-                    v-else
-                    type="button"
-                    @click="pendingDeleteSocialId = soc.id"
-                    :aria-label="`Hapus sosmed ${soc.platform}`"
-                    class="w-9 h-9 rounded-full grid place-items-center text-slate-500 hover:text-crimson-600 hover:bg-crimson-50 dark:hover:bg-crimson-950/50 transition-colors"
-                  >
-                    <Trash2 class="w-4 h-4" />
-                  </button>
+                  <template v-else>
+                    <button
+                      type="button"
+                      @click="startEditSocial(soc)"
+                      :aria-label="`Edit sosmed ${soc.platform}`"
+                      class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:border-crimson-500/50 transition-colors"
+                    >
+                      <Pencil class="w-3.5 h-3.5" />
+                      <span>Edit</span>
+                    </button>
+                    <button
+                      type="button"
+                      @click="pendingDeleteSocialId = soc.id"
+                      :aria-label="`Hapus sosmed ${soc.platform}`"
+                      class="w-9 h-9 rounded-full grid place-items-center text-slate-500 hover:text-crimson-600 hover:bg-crimson-50 dark:hover:bg-crimson-950/50 transition-colors"
+                    >
+                      <Trash2 class="w-4 h-4" />
+                    </button>
+                  </template>
                 </div>
               </div>
             </div>
@@ -1558,14 +2046,24 @@ const inputClasses =
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  @click="removeFromFlashSale(item.id)"
-                  class="self-start sm:self-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold text-crimson-600 dark:text-crimson-400 bg-crimson-50 dark:bg-crimson-950/40 border border-crimson-200 dark:border-crimson-800/50 hover:bg-crimson-100 dark:hover:bg-crimson-950/70 transition-colors shrink-0"
-                >
-                  <X class="w-3.5 h-3.5" />
-                  <span>Keluarkan</span>
-                </button>
+                <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+                  <button
+                    type="button"
+                    @click="startEditAccount(item)"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:border-crimson-500/50 transition-colors"
+                  >
+                    <Pencil class="w-3.5 h-3.5" />
+                    <span>Edit</span>
+                  </button>
+                  <button
+                    type="button"
+                    @click="removeFromFlashSale(item.id)"
+                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold text-crimson-600 dark:text-crimson-400 bg-crimson-50 dark:bg-crimson-950/40 border border-crimson-200 dark:border-crimson-800/50 hover:bg-crimson-100 dark:hover:bg-crimson-950/70 transition-colors"
+                  >
+                    <X class="w-3.5 h-3.5" />
+                    <span>Keluarkan</span>
+                  </button>
+                </div>
               </div>
             </div>
 
