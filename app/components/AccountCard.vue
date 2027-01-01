@@ -114,8 +114,8 @@ const manualAdminOptions = computed(() => [
   <article
     class="group flex flex-col rounded-2xl overflow-hidden bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none transition-all duration-300 ease-out hover:-translate-y-1 hover:border-crimson-500/50 dark:hover:border-crimson-500/50 hover:shadow-lg hover:shadow-purple-950/5 dark:hover:shadow-crimson-950/20"
   >
-    <!-- 16:9 Media Frame (Prevents CLS) -->
-    <div class="relative aspect-video overflow-hidden bg-slate-200 dark:bg-slate-950">
+    <!-- 9:16 Portrait Media Frame (Prevents CLS & keeps mobile screenshots intact) -->
+    <div class="relative aspect-[9/16] overflow-hidden bg-slate-950">
       <div
         v-if="account.cover_image && !imageLoaded && !imageFailed"
         class="absolute inset-0 zen-shimmer"
@@ -132,7 +132,7 @@ const manualAdminOptions = computed(() => [
         referrerpolicy="no-referrer"
         @load="imageLoaded = true"
         @error="imageFailed = true"
-        class="w-full h-full object-cover transition-all duration-500 ease-out group-hover:scale-105"
+        class="w-full h-full object-contain bg-slate-950 transition-all duration-500 ease-out group-hover:scale-[1.02]"
         :class="[
           imageLoaded ? 'opacity-100' : 'opacity-0',
           account.status === 'sold' ? 'grayscale-[45%] brightness-75' : '',
@@ -148,7 +148,7 @@ const manualAdminOptions = computed(() => [
         </div>
       </div>
 
-      <div class="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-transparent to-slate-950/20 pointer-events-none" />
+      <div class="absolute inset-0 bg-gradient-to-t from-slate-950/35 via-transparent to-slate-950/25 pointer-events-none" />
 
       <!-- Joined Game Badge -->
       <span class="absolute top-3 left-3 inline-flex items-center gap-1.5 pl-1.5 pr-3 py-1 rounded-full bg-purple-900/90 text-purple-100 text-xs font-medium backdrop-blur-md">
@@ -205,7 +205,7 @@ const manualAdminOptions = computed(() => [
         <h3 class="text-base font-bold text-slate-900 dark:text-slate-50 leading-snug line-clamp-2">
           {{ account.title }}
         </h3>
-        <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-2">
+        <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed whitespace-pre-line break-words">
           {{ account.description }}
         </p>
       </div>

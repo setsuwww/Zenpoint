@@ -1222,7 +1222,7 @@ const inputClasses =
 
             <div class="space-y-1.5">
               <label for="acc-photo" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                {{ editingAccountId ? 'Ganti Foto Sampul 16:9 (Opsional)' : 'Foto Sampul (16:9)' }}
+                {{ editingAccountId ? 'Ganti Foto Sampul Akun 9:16 (Opsional)' : 'Foto Sampul Akun (9:16)' }}
               </label>
               <div class="flex items-center gap-2.5">
                 <label
@@ -1255,13 +1255,13 @@ const inputClasses =
             </div>
           </div>
 
-          <div v-if="accountPreviewUrl" class="flex flex-col sm:flex-row sm:items-center gap-4">
-            <div class="w-full sm:w-72 rounded-2xl overflow-hidden border border-slate-200/80 dark:border-purple-900/40 bg-slate-950 aspect-video shrink-0">
+          <div v-if="accountPreviewUrl" class="flex flex-col sm:flex-row sm:items-center gap-5">
+            <div class="w-full max-w-[220px] rounded-2xl overflow-hidden border border-slate-200/80 dark:border-purple-900/40 bg-slate-950 aspect-[9/16] shrink-0">
               <img
                 :src="accountPreviewUrl"
                 alt="Pratinjau foto akun"
                 decoding="async"
-                class="w-full h-full object-cover"
+                class="w-full h-full object-contain bg-slate-950"
               />
             </div>
             <div class="text-xs text-slate-600 dark:text-slate-400 space-y-1">
@@ -1487,14 +1487,14 @@ const inputClasses =
                 :class="editingAccountId === item.id ? 'bg-amber-50/70 dark:bg-purple-950/35 ring-1 ring-amber-400/40 dark:ring-purple-500/40' : ''"
               >
                 <div class="flex items-center gap-4 min-w-0">
-                  <div class="relative w-24 aspect-video rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-950 shrink-0 grid place-items-center">
+                  <div class="relative w-12 aspect-[9/16] rounded-xl overflow-hidden bg-slate-950 shrink-0 grid place-items-center border border-slate-200/60 dark:border-purple-900/40">
                     <img
                       v-if="item.cover_image"
                       :src="item.cover_image"
                       :alt="item.title"
                       loading="lazy"
                       decoding="async"
-                      class="w-full h-full object-cover"
+                      class="w-full h-full object-contain bg-slate-950"
                       :class="item.status === 'sold' ? 'grayscale brightness-75' : ''"
                     />
                     <ImageIcon v-else class="w-4 h-4 text-slate-400" />
@@ -2013,14 +2013,14 @@ const inputClasses =
                 class="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
               >
                 <div class="flex items-center gap-4 min-w-0">
-                  <div class="w-20 aspect-video rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-950 shrink-0 grid place-items-center">
+                  <div class="w-12 aspect-[9/16] rounded-xl overflow-hidden bg-slate-950 shrink-0 grid place-items-center border border-slate-200/60 dark:border-purple-900/40">
                     <img
                       v-if="item.cover_image"
                       :src="item.cover_image"
                       :alt="item.title"
                       loading="lazy"
                       decoding="async"
-                      class="w-full h-full object-cover"
+                      class="w-full h-full object-contain bg-slate-950"
                     />
                     <ImageIcon v-else class="w-4 h-4 text-slate-400" />
                   </div>
