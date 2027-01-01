@@ -21,11 +21,21 @@ export interface AccountRow {
   is_promo: boolean
   promo_price: number | null
   promo_label: string | null
+  is_flash_sale: boolean
+  flash_sale_price: number | null
   is_best: boolean
   status: string
   sold_date: string | null
   description: string
   created_at: string
+}
+
+export interface FlashSaleSettingsRow {
+  id: string
+  is_active: boolean
+  title: string
+  end_time: string
+  updated_at: string
 }
 
 let client: ReturnType<typeof createClient> | any | null = null
@@ -52,6 +62,8 @@ const seedAccounts = (): AccountRow[] =>
     is_promo: Boolean(item.isPromo),
     promo_price: item.promoPrice ?? null,
     promo_label: item.promoLabel || null,
+    is_flash_sale: Boolean(item.isFlashSale),
+    flash_sale_price: item.flashSalePrice ?? null,
     is_best: Boolean(item.isBestAccount),
     status: item.status || 'available',
     sold_date: item.soldDate || null,
@@ -59,10 +71,27 @@ const seedAccounts = (): AccountRow[] =>
     created_at: new Date(Date.now() - idx * 60000).toISOString(),
   }))
 
+const seedFlashSaleSettings = (): FlashSaleSettingsRow[] => {
+  // Default active Flash Sale event ending ~18 hours from startup for immediate preview
+  const defaultEnd = new Date(Date.now() + 18 * 60 * 60 * 1000).toISOString()
+  return [
+    {
+      id: 'default',
+      is_active: true,
+      title: 'Flash Sale Akun Sultan Spesial',
+      end_time: defaultEnd,
+      updated_at: new Date().toISOString(),
+    },
+  ]
+}
+
 const createMockSupabase = () => {
   const tables: Record<string, Array<Record<string, any>>> = {
     games: seedGames(),
     accounts: seedAccounts(),
+    flash_sale_settings: seedFlashSaleSettings(),
+    tutorials: [],
+    socials: [],
   }
 
   const uploadedPreviews = new Map<string, string>()
@@ -100,6 +129,14 @@ const createMockSupabase = () => {
         orderAsc = opts?.ascending !== false
         return query
       },
+      async maybeSingle() {
+        const res = await run()
+        return { data: res.data[0] ?? null, error: null }
+      },
+      async single() {
+        const res = await run()
+        return { data: res.data[0] ?? null, error: null }
+      },
       then(resolve: any, reject: any) {
         return run().then(resolve, reject)
       },
@@ -127,6 +164,28 @@ const createMockSupabase = () => {
             return { data: next, error: null }
           }
 
+          if (table === 'flash_sale_settings') {
+            const next: FlashSaleSettingsRow = {
+              id: payload.id || 'default',
+              is_active: Boolean(payload.is_active),
+              title: String(payload.title || 'Flash Sale Spesial'),
+              end_time: String(payload.end_time || new Date().toISOString()),
+              updated_at: new Date().toISOString(),
+            }
+            rows.unshift(next)
+            return { data: next, error: null }
+          }
+
+          if (table === 'tutorials' || table === 'socials') {
+            const next = {
+              id: payload.id || `${table}-${Date.now()}`,
+              ...payload,
+              created_at: new Date().toISOString(),
+            }
+            rows.unshift(next)
+            return { data: next, error: null }
+          }
+
           const next: AccountRow = {
             id: payload.id || `acc-${Date.now()}`,
             code: payload.code || '',
@@ -138,6 +197,8 @@ const createMockSupabase = () => {
             is_promo: Boolean(payload.is_promo),
             promo_price: payload.promo_price ?? null,
             promo_label: payload.promo_label ?? null,
+            is_flash_sale: Boolean(payload.is_flash_sale),
+            flash_sale_price: payload.flash_sale_price ?? null,
             is_best: Boolean(payload.is_best),
             status: payload.status || 'available',
             sold_date: payload.sold_date ?? null,
@@ -146,6 +207,22 @@ const createMockSupabase = () => {
           }
           rows.unshift(next)
           return { data: next, error: null }
+        },
+        async upsert(payload: Record<string, any>) {
+          const rows = getRows(table)
+          const id = payload.id || 'default'
+          const existing = rows.find(r => r.id === id)
+          if (existing) {
+            Object.assign(existing, payload, { updated_at: new Date().toISOString() })
+            return { data: existing, error: null }
+          }
+          const created = {
+            ...payload,
+            id,
+            updated_at: new Date().toISOString(),
+          }
+          rows.push(created)
+          return { data: created, error: null }
         },
         update(patch: Record<string, any>) {
           return {
@@ -227,7 +304,7 @@ export const useSupabase = () => {
       client = createClient(supabaseUrl, supabaseKey)
     } else {
       if (!warnedMissingSupabase) {
-        console.warn('[AI Studio] SUPABASE_URL/SUPABASE_SECRET_KEY not set — using local sample data for games and accounts')
+        console.warn('[AI Studio] SUPABASE_URL/SUPABASE_SECRET_KEY not set — using local sample data for games, accounts, and flash_sale_settings')
         warnedMissingSupabase = true
       }
       client = createMockSupabase()

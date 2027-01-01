@@ -17,6 +17,8 @@ import {
   Search,
   BadgeCheck,
   RotateCcw,
+  Zap,
+  Clock,
 } from 'lucide-vue-next'
 
 useHead({
@@ -25,8 +27,16 @@ useHead({
 
 const supabase = useSupabase()
 const user = useAuthUser()
+const {
+  settings: flashSaleSettings,
+  isLive: isFlashSaleLive,
+  compactCountdown: flashSaleCountdown,
+  startClock: startFlashSaleClock,
+  fetchSettings: fetchFlashSaleSettings,
+  saveSettings: saveFlashSaleSettings,
+} = useFlashSale()
 
-// Navigation Tabs ('games' | 'accounts' | 'tutorials' | 'socials')
+// Navigation Tabs ('games' | 'accounts' | 'tutorials' | 'socials' | 'flash-sale')
 const activeTab = ref('games')
 
 // Auth state
@@ -195,6 +205,8 @@ const accountForm = reactive({
   promo_price: '',
   promo_label: '',
   is_best: false,
+  is_flash_sale: false,
+  flash_sale_price: '',
   description: '',
 })
 
@@ -255,6 +267,8 @@ const handleAddAccount = async () => {
       promo_price: accountForm.is_promo && accountForm.promo_price ? Number(accountForm.promo_price) : null,
       promo_label: accountForm.is_promo ? accountForm.promo_label : null,
       is_best: accountForm.is_best,
+      is_flash_sale: accountForm.is_flash_sale,
+      flash_sale_price: accountForm.is_flash_sale && accountForm.flash_sale_price ? Number(accountForm.flash_sale_price) : null,
       status: 'available',
       description: accountForm.description,
     })
@@ -271,6 +285,8 @@ const handleAddAccount = async () => {
       promo_price: '',
       promo_label: '',
       is_best: false,
+      is_flash_sale: false,
+      flash_sale_price: '',
       description: '',
     })
     clearAccountFile()
@@ -438,6 +454,93 @@ const confirmDeleteSocial = async (id) => {
   await refresh()
 }
 
+// === TAB 5: PENGATURAN FLASH SALE ===
+const loadingFlashSale = ref(false)
+const flashSaleForm = reactive({
+  title: 'Flash Sale Spesial',
+  end_time_local: '',
+  is_active: false,
+})
+
+const toDatetimeLocal = (isoStr) => {
+  if (!isoStr) return ''
+  const d = new Date(isoStr)
+  if (Number.isNaN(d.getTime())) return ''
+  const offsetMs = d.getTimezoneOffset() * 60000
+  return new Date(d.getTime() - offsetMs).toISOString().slice(0, 16)
+}
+
+const syncFlashSaleForm = () => {
+  if (!flashSaleSettings.value) {
+    const defaultEnd = new Date(Date.now() + 18 * 3600 * 1000)
+    flashSaleForm.title = 'Flash Sale Spesial'
+    flashSaleForm.end_time_local = toDatetimeLocal(defaultEnd.toISOString())
+    flashSaleForm.is_active = false
+    return
+  }
+  flashSaleForm.title = flashSaleSettings.value.title || 'Flash Sale Spesial'
+  flashSaleForm.end_time_local = toDatetimeLocal(flashSaleSettings.value.end_time)
+  flashSaleForm.is_active = Boolean(flashSaleSettings.value.is_active)
+}
+
+const handleSaveFlashSale = async () => {
+  if (!flashSaleForm.title.trim()) {
+    showFeedback('error', 'Judul event Flash Sale wajib diisi.')
+    return
+  }
+  if (!flashSaleForm.end_time_local) {
+    showFeedback('error', 'Tentukan tanggal dan jam berakhir Flash Sale.')
+    return
+  }
+  const parsedEnd = new Date(flashSaleForm.end_time_local)
+  if (Number.isNaN(parsedEnd.getTime())) {
+    showFeedback('error', 'Format tanggal dan jam berakhir tidak valid.')
+    return
+  }
+
+  loadingFlashSale.value = true
+  const { error } = await saveFlashSaleSettings({
+    is_active: flashSaleForm.is_active,
+    title: flashSaleForm.title.trim(),
+    end_time: parsedEnd.toISOString(),
+  })
+  loadingFlashSale.value = false
+
+  if (error) {
+    showFeedback('error', `Gagal menyimpan pengaturan Flash Sale: ${error.message || 'terjadi kesalahan.'}`)
+    return
+  }
+  showFeedback(
+    'success',
+    flashSaleForm.is_active
+      ? 'Event Flash Sale aktif dan countdown di Navbar langsung diperbarui.'
+      : 'Pengaturan disimpan. Status Flash Sale saat ini nonaktif.'
+  )
+}
+
+const flashSaleTaggedAccounts = computed(() =>
+  accounts.value.filter(item => Boolean(item.is_flash_sale))
+)
+
+const removeFromFlashSale = async (id) => {
+  const { error } = await supabase
+    .from('accounts')
+    .update({ is_flash_sale: false })
+    .eq('id', id)
+  if (error) {
+    showFeedback('error', 'Gagal mengeluarkan akun dari Flash Sale.')
+    return
+  }
+  showFeedback('success', 'Akun berhasil dikeluarkan dari daftar Flash Sale.')
+  await refresh()
+}
+
+onMounted(async () => {
+  await fetchFlashSaleSettings()
+  startFlashSaleClock()
+  syncFlashSaleForm()
+})
+
 onBeforeUnmount(() => {
   if (gameIconPreview.value) URL.revokeObjectURL(gameIconPreview.value)
   if (accountPreviewUrl.value) URL.revokeObjectURL(accountPreviewUrl.value)
@@ -561,7 +664,7 @@ const inputClasses =
         </button>
       </section>
 
-      <!-- Apple-style Segmented Tab Switcher (4 Tabs) -->
+      <!-- Apple-style Segmented Tab Switcher (5 Tabs) -->
       <div class="flex items-center gap-1 p-1.5 rounded-full bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 overflow-x-auto max-w-full">
         <button
           type="button"
@@ -606,6 +709,17 @@ const inputClasses =
         >
           <Share2 class="w-4 h-4" />
           <span>Sosmed Owner</span>
+        </button>
+        <button
+          type="button"
+          @click="activeTab = 'flash-sale'; syncFlashSaleForm()"
+          class="inline-flex items-center gap-2 px-5 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition-all duration-200"
+          :class="activeTab === 'flash-sale'
+            ? 'bg-crimson-600 text-white shadow-sm shadow-crimson-500/25'
+            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'"
+        >
+          <Zap class="w-4 h-4" />
+          <span>Flash Sale</span>
         </button>
       </div>
 
@@ -852,6 +966,14 @@ const inputClasses =
                 <input v-model="accountForm.is_promo" type="checkbox" class="w-4 h-4 rounded accent-crimson-600" />
                 <span>Aktifkan Harga Promo</span>
               </label>
+
+              <label class="inline-flex items-center gap-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
+                <input v-model="accountForm.is_flash_sale" type="checkbox" class="w-4 h-4 rounded accent-crimson-600" />
+                <span class="inline-flex items-center gap-1.5">
+                  <Zap class="w-3.5 h-3.5 text-crimson-600 dark:text-crimson-400" />
+                  <span>Masukkan ke Flash Sale</span>
+                </span>
+              </label>
             </div>
 
             <div
@@ -867,7 +989,33 @@ const inputClasses =
               </div>
               <div class="space-y-1.5">
                 <label for="acc-promo-label" class="block text-xs font-semibold text-crimson-700 dark:text-crimson-300">Label Promo</label>
-                <input id="acc-promo-label" v-model="accountForm.promo_label" placeholder="Contoh: Flash Sale / Diskon Akhir Tahun" :class="inputClasses" />
+                <input id="acc-promo-label" v-model="accountForm.promo_label" placeholder="Contoh: Diskon Akhir Tahun" :class="inputClasses" />
+              </div>
+            </div>
+
+            <div
+              v-if="accountForm.is_flash_sale"
+              class="grid grid-cols-1 md:grid-cols-2 gap-5 p-5 rounded-2xl bg-purple-50/80 dark:bg-crimson-950/25 border border-crimson-300/80 dark:border-crimson-500/40"
+            >
+              <div class="space-y-1.5">
+                <label for="acc-flash-price" class="inline-flex items-center gap-1.5 text-xs font-semibold text-crimson-700 dark:text-crimson-300">
+                  <Zap class="w-3.5 h-3.5" />
+                  <span>Harga Flash Sale (IDR)</span>
+                </label>
+                <input
+                  id="acc-flash-price"
+                  v-model="accountForm.flash_sale_price"
+                  type="number"
+                  min="0"
+                  required
+                  placeholder="299000"
+                  :class="inputClasses"
+                />
+              </div>
+              <div class="flex items-end pb-1">
+                <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Harga ini akan otomatis diprioritaskan di halaman Beranda, Katalog, dan Flash Sale selama event berlangsung.
+                </p>
               </div>
             </div>
 
@@ -989,11 +1137,18 @@ const inputClasses =
                     <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50 truncate">
                       {{ item.title }}
                     </h3>
-                    <p class="text-xs text-slate-600 dark:text-slate-400 tabular-nums">
-                      {{ formatRupiah(item.is_promo && item.promo_price ? item.promo_price : item.price) }}
-                      <span aria-hidden="true" class="mx-1">·</span>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 tabular-nums flex flex-wrap items-center gap-1.5">
+                      <span>{{ formatRupiah(getEffectivePrice(item)) }}</span>
+                      <span aria-hidden="true">·</span>
                       <span :class="item.status === 'sold' ? 'text-crimson-600 dark:text-crimson-400 font-semibold' : 'text-emerald-600 dark:text-emerald-400 font-semibold'">
                         {{ item.status === 'sold' ? `SOLD OUT (${item.sold_date || 'Selesai'})` : 'Tersedia' }}
+                      </span>
+                      <span
+                        v-if="item.is_flash_sale"
+                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-crimson-600/15 border border-crimson-500/40 text-crimson-600 dark:text-crimson-300 text-[10px] font-bold"
+                      >
+                        <Zap class="w-3 h-3" />
+                        <span>Flash Sale</span>
                       </span>
                     </p>
                   </div>
@@ -1252,6 +1407,174 @@ const inputClasses =
                   </button>
                 </div>
               </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- TAB 5: FLASH SALE -->
+        <div v-else-if="activeTab === 'flash-sale'" class="space-y-8">
+          <form
+            @submit.prevent="handleSaveFlashSale"
+            class="p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none space-y-6"
+          >
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-purple-900/30">
+              <div class="flex items-center gap-2.5">
+                <Zap class="w-5 h-5 text-crimson-600 dark:text-crimson-400" />
+                <h2 class="text-lg font-bold text-slate-900 dark:text-slate-50">Pengaturan Event Flash Sale</h2>
+              </div>
+
+              <!-- Live Status Preview -->
+              <div
+                class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold border self-start sm:self-auto"
+                :class="isFlashSaleLive
+                  ? 'bg-crimson-600/15 border-crimson-500/40 text-crimson-600 dark:text-crimson-300'
+                  : 'bg-slate-100 dark:bg-slate-800/80 border-slate-300/70 dark:border-slate-700 text-slate-600 dark:text-slate-300'"
+              >
+                <Clock class="w-3.5 h-3.5" />
+                <span v-if="isFlashSaleLive" class="font-mono tabular-nums">LIVE · {{ flashSaleCountdown }}</span>
+                <span v-else>Tidak Aktif / Berakhir</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div class="space-y-1.5">
+                <label for="fs-title" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Judul Event Flash Sale
+                </label>
+                <input
+                  id="fs-title"
+                  v-model="flashSaleForm.title"
+                  required
+                  placeholder="Contoh: Flash Sale Weekend Special"
+                  :class="inputClasses"
+                />
+              </div>
+
+              <div class="space-y-1.5">
+                <label for="fs-end-time" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Tanggal &amp; Jam Berakhir
+                </label>
+                <input
+                  id="fs-end-time"
+                  v-model="flashSaleForm.end_time_local"
+                  type="datetime-local"
+                  required
+                  :class="inputClasses"
+                />
+              </div>
+            </div>
+
+            <!-- Toggle Aktifkan / Nonaktifkan Flash Sale -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl bg-slate-50/90 dark:bg-slate-950/60 border border-slate-200/80 dark:border-purple-900/40">
+              <div class="space-y-0.5">
+                <p class="text-sm font-bold text-slate-900 dark:text-slate-50">
+                  Aktifkan / Nonaktifkan Flash Sale
+                </p>
+                <p class="text-xs text-slate-600 dark:text-slate-400">
+                  Saat aktif dan waktu belum habis, badge hitung mundur muncul otomatis di Navbar, Beranda, dan halaman Flash Sale.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                :aria-checked="flashSaleForm.is_active"
+                @click="flashSaleForm.is_active = !flashSaleForm.is_active"
+                class="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-crimson-500/40"
+                :class="flashSaleForm.is_active ? 'bg-crimson-600' : 'bg-slate-300 dark:bg-slate-700'"
+              >
+                <span class="sr-only">Aktifkan Flash Sale</span>
+                <span
+                  class="inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200"
+                  :class="flashSaleForm.is_active ? 'translate-x-6' : 'translate-x-1'"
+                />
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+              <button
+                type="submit"
+                :disabled="loadingFlashSale"
+                class="w-full sm:w-auto px-8 py-3 rounded-full text-sm font-semibold text-white bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 shadow-sm shadow-crimson-500/20 dark:shadow-[0_0_20px_rgba(225,29,72,0.35)] transition-all duration-200 disabled:opacity-50"
+              >
+                {{ loadingFlashSale ? 'Menyimpan...' : 'Simpan Pengaturan Flash Sale' }}
+              </button>
+              <NuxtLink
+                to="/flash-sale"
+                class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full text-sm font-semibold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-purple-950/70 border border-slate-200/80 dark:border-purple-900/50 hover:border-crimson-500/50 transition-colors"
+              >
+                <span>Buka Halaman Flash Sale</span>
+              </NuxtLink>
+            </div>
+          </form>
+
+          <!-- Daftar Akun yang Sedang Masuk Flash Sale -->
+          <section class="p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none space-y-5">
+            <div class="flex items-center justify-between gap-4">
+              <div class="space-y-0.5">
+                <h2 class="text-lg font-bold text-slate-900 dark:text-slate-50">Akun dalam Flash Sale</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">
+                  Tambahkan akun baru ke Flash Sale melalui tab Stok Akun dengan mencentang opsi Masukkan ke Flash Sale.
+                </p>
+              </div>
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                {{ flashSaleTaggedAccounts.length }} akun
+              </span>
+            </div>
+
+            <div v-if="flashSaleTaggedAccounts.length" class="divide-y divide-slate-200/80 dark:divide-purple-900/30">
+              <div
+                v-for="item in flashSaleTaggedAccounts"
+                :key="`fs-${item.id}`"
+                class="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              >
+                <div class="flex items-center gap-4 min-w-0">
+                  <div class="w-20 aspect-video rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-950 shrink-0 grid place-items-center">
+                    <img
+                      v-if="item.cover_image"
+                      :src="item.cover_image"
+                      :alt="item.title"
+                      loading="lazy"
+                      decoding="async"
+                      class="w-full h-full object-cover"
+                    />
+                    <ImageIcon v-else class="w-4 h-4 text-slate-400" />
+                  </div>
+                  <div class="min-w-0 space-y-0.5">
+                    <p class="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
+                      {{ item.code }} · {{ item.game }}
+                    </p>
+                    <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50 truncate">
+                      {{ item.title }}
+                    </h3>
+                    <p class="text-xs tabular-nums flex flex-wrap items-center gap-2">
+                      <span class="line-through text-slate-400">{{ formatRupiah(item.price) }}</span>
+                      <span class="font-bold text-crimson-600 dark:text-crimson-400">
+                        {{ formatRupiah(item.flash_sale_price || item.promo_price || item.price) }}
+                      </span>
+                      <span
+                        class="text-[11px] font-semibold"
+                        :class="item.status === 'sold' ? 'text-slate-500' : 'text-emerald-600 dark:text-emerald-400'"
+                      >
+                        {{ item.status === 'sold' ? 'SOLD OUT' : 'Tersedia' }}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  @click="removeFromFlashSale(item.id)"
+                  class="self-start sm:self-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold text-crimson-600 dark:text-crimson-400 bg-crimson-50 dark:bg-crimson-950/40 border border-crimson-200 dark:border-crimson-800/50 hover:bg-crimson-100 dark:hover:bg-crimson-950/70 transition-colors shrink-0"
+                >
+                  <X class="w-3.5 h-3.5" />
+                  <span>Keluarkan</span>
+                </button>
+              </div>
+            </div>
+
+            <div v-else class="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+              Belum ada akun yang ditandai untuk Flash Sale saat ini.
             </div>
           </section>
         </div>

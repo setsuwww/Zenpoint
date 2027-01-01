@@ -1,6 +1,7 @@
 <script setup>
 import {
   ArrowRight,
+  ChevronLeft,
   ChevronRight,
   ShieldCheck,
   Clock,
@@ -10,6 +11,7 @@ import {
   Gamepad2,
   Sparkles,
   Scale,
+  Zap,
 } from 'lucide-vue-next'
 
 useHead({
@@ -17,11 +19,24 @@ useHead({
 })
 
 const supabase = useSupabase()
+const {
+  settings: flashSaleSettings,
+  isLive: isFlashSaleLive,
+  compactCountdown: flashSaleCountdown,
+  startClock: startFlashSaleClock,
+  fetchSettings: fetchFlashSaleSettings,
+} = useFlashSale()
 
 // === Dynamic Data from Supabase ===
 const { data: catalogData } = await useAsyncData('home-catalog', async () => {
-  const [gamesRes, promoRes, bestRes, allAvailRes] = await Promise.all([
+  const [gamesRes, flashRes, promoRes, bestRes, allAvailRes] = await Promise.all([
     supabase.from('games').select('*').order('created_at', { ascending: true }),
+    supabase
+      .from('accounts')
+      .select('*')
+      .eq('status', 'available')
+      .eq('is_flash_sale', true)
+      .order('created_at', { ascending: false }),
     supabase
       .from('accounts')
       .select('*')
@@ -42,6 +57,7 @@ const { data: catalogData } = await useAsyncData('home-catalog', async () => {
 
   return {
     games: gamesRes.data || [],
+    flashSaleAccounts: (flashRes.data || []).slice(0, 3),
     promoAccounts: (promoRes.data || []).slice(0, 3),
     bestAccounts: (bestRes.data || []).slice(0, 3),
     availableAccounts: allAvailRes.data || [],
@@ -49,6 +65,7 @@ const { data: catalogData } = await useAsyncData('home-catalog', async () => {
 })
 
 const games = computed(() => catalogData.value?.games || [])
+const flashSaleHighlights = computed(() => catalogData.value?.flashSaleAccounts || [])
 const promoHighlights = computed(() => catalogData.value?.promoAccounts || [])
 const bestHighlights = computed(() => catalogData.value?.bestAccounts || [])
 const availableAccounts = computed(() => catalogData.value?.availableAccounts || [])
@@ -63,6 +80,94 @@ const genreMap = computed(() => {
 
 const getGameCount = (gameName) =>
   availableAccounts.value.filter(a => a.game === gameName).length
+
+// === Hero Horizontal Auto-Carousel (6000ms) ===
+const activeSlide = ref(0)
+const isCarouselPaused = ref(false)
+let carouselInterval = null
+const heroLoadedMap = reactive({ 0: false, 1: false, 2: false })
+
+const heroSlides = computed(() => [
+  {
+    id: 'welcome',
+    badge: 'Verified Gaming Account & Rekber Marketplace',
+    badgeIcon: ShieldCheck,
+    title: 'Selamat datang di Zenpoint, tempat jual akun termurah dan terpercaya.',
+    subtitle:
+      'Seluruh transaksi diproses secara aman (secure) dan terverifikasi langsung bersama Admin resmi melalui WhatsApp.',
+    primaryLabel: 'Eksplorasi Katalog',
+    primaryTo: '/katalog',
+    secondaryLabel: 'Cara Amanin Akun',
+    secondaryTo: '/amanin-akun',
+    secondaryIcon: ShieldCheck,
+    image: '/images/hero-showcase.jpg',
+    imageAlt: 'Etalase akun game ZEN POIN',
+    showFlashCountdown: false,
+  },
+  {
+    id: 'flash-sale',
+    badge: isFlashSaleLive.value ? 'Flash Sale Sedang Berlangsung' : 'Penawaran Harga Spesial',
+    badgeIcon: Zap,
+    title: isFlashSaleLive.value
+      ? (flashSaleSettings.value?.title || 'Flash Sale Spesial ZEN POIN')
+      : 'Koleksi Akun Promo & Flash Sale Pilihan.',
+    subtitle:
+      'Harga terpangkas khusus dalam waktu terbatas. Amankan akun incaran Anda langsung melalui WhatsApp Admin resmi.',
+    primaryLabel: 'Lihat Flash Sale',
+    primaryTo: '/flash-sale',
+    secondaryLabel: 'Semua Promo',
+    secondaryTo: '/promo',
+    secondaryIcon: Tag,
+    image: '/images/accounts/ml-collector.jpg',
+    imageAlt: 'Promo Flash Sale akun game pilihan ZEN POIN',
+    showFlashCountdown: true,
+  },
+  {
+    id: 'rekber',
+    badge: 'Jasa MC / Rekber Resmi & Transparan',
+    badgeIcon: Scale,
+    title: 'Jasa MC dan Rekber aman dengan fee termurah & ramah di kantong.',
+    subtitle:
+      'Pendampingan penuh dari pengecekan akun hingga serah terima data dengan jalur resmi WhatsApp Admin.',
+    primaryLabel: 'Cek Jam Admin',
+    primaryTo: '#jam-operasional',
+    secondaryLabel: 'Panduan Amanin Akun',
+    secondaryTo: '/amanin-akun',
+    secondaryIcon: ShieldCheck,
+    image: '/images/accounts/val-radiant.jpg',
+    imageAlt: 'Layanan MC dan Rekber terpercaya ZEN POIN',
+    showFlashCountdown: false,
+  },
+])
+
+const nextSlide = () => {
+  activeSlide.value = (activeSlide.value + 1) % heroSlides.value.length
+}
+
+const prevSlide = () => {
+  activeSlide.value = (activeSlide.value - 1 + heroSlides.value.length) % heroSlides.value.length
+}
+
+const goToSlide = (idx) => {
+  activeSlide.value = idx
+}
+
+const startCarousel = () => {
+  if (carouselInterval) clearInterval(carouselInterval)
+  carouselInterval = setInterval(() => {
+    if (!isCarouselPaused.value) {
+      nextSlide()
+    }
+  }, 6000)
+}
+
+const pauseCarousel = () => {
+  isCarouselPaused.value = true
+}
+
+const resumeCarousel = () => {
+  isCarouselPaused.value = false
+}
 
 // === Live Operational Hours (WIB / Asia/Jakarta) ===
 const currentTimeWib = ref('--:--:--')
@@ -93,14 +198,14 @@ const updateWibClock = () => {
 onMounted(() => {
   updateWibClock()
   clockInterval = setInterval(updateWibClock, 1000)
-
-  if (heroImg.value?.complete && heroImg.value?.naturalWidth > 0) {
-    heroLoaded.value = true
-  }
+  fetchFlashSaleSettings()
+  startFlashSaleClock()
+  startCarousel()
 })
 
 onBeforeUnmount(() => {
   if (clockInterval) clearInterval(clockInterval)
+  if (carouselInterval) clearInterval(carouselInterval)
 })
 
 const isShift1Online = computed(() => {
@@ -135,71 +240,190 @@ const adminShifts = computed(() => [
     ),
   },
 ])
-
-// Hero image state
-const heroLoaded = ref(false)
-const heroImg = ref(null)
 </script>
 
 <template>
   <div class="space-y-16 sm:space-y-20">
-    <!-- 1. Hero Section & Sambutan -->
-    <section class="relative overflow-hidden rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none">
-      <div class="grid grid-cols-1 lg:grid-cols-12 items-stretch">
-        <!-- Left Copy -->
-        <div class="lg:col-span-7 p-8 sm:p-10 lg:p-14 flex flex-col justify-center gap-6">
-          <div class="inline-flex w-fit items-center gap-2 px-3.5 py-1.5 rounded-full bg-purple-100/80 dark:bg-purple-950/70 border border-purple-200/80 dark:border-purple-800/60 text-purple-900 dark:text-purple-200 text-xs font-semibold">
-            <ShieldCheck class="w-4 h-4 text-crimson-600 dark:text-crimson-400 shrink-0" />
-            <span>Verified Gaming Account &amp; Rekber Marketplace</span>
+    <!-- 1. Hero Horizontal Auto-Carousel (6000ms) -->
+    <section
+      aria-label="Sorotan Utama ZEN POIN"
+      @mouseenter="pauseCarousel"
+      @mouseleave="resumeCarousel"
+      class="relative overflow-hidden rounded-3xl bg-white/80 dark:bg-gradient-to-br dark:from-purple-950/90 dark:via-slate-900/95 dark:to-crimson-950/75 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/50 shadow-sm dark:shadow-none"
+    >
+      <!-- Ambient subtle gradient wash for light mode -->
+      <div
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-0 bg-gradient-to-br from-purple-100/60 via-transparent to-crimson-100/50 dark:opacity-0"
+      />
+
+      <!-- Track -->
+      <div
+        class="flex transition-transform duration-700 ease-out"
+        :style="{ transform: `translateX(-${activeSlide * 100}%)` }"
+      >
+        <div
+          v-for="(slide, idx) in heroSlides"
+          :key="slide.id"
+          class="w-full shrink-0 grid grid-cols-1 lg:grid-cols-12 items-stretch"
+        >
+          <!-- Slide Copy -->
+          <div class="relative z-10 lg:col-span-7 p-8 sm:p-10 lg:p-14 pb-16 lg:pb-16 flex flex-col justify-center gap-6">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <div class="inline-flex w-fit items-center gap-2 px-3.5 py-1.5 rounded-full bg-purple-100/90 dark:bg-purple-950/80 border border-purple-200/80 dark:border-purple-700/60 text-purple-900 dark:text-purple-200 text-xs font-semibold">
+                <component :is="slide.badgeIcon" class="w-4 h-4 text-crimson-600 dark:text-crimson-400 shrink-0" />
+                <span>{{ slide.badge }}</span>
+              </div>
+
+              <!-- Live Flash Sale Countdown Pill on Slide 2 -->
+              <div
+                v-if="slide.showFlashCountdown && isFlashSaleLive"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-crimson-600/15 border border-crimson-500/40 text-crimson-600 dark:text-crimson-300 text-xs font-mono font-bold tabular-nums"
+              >
+                <Zap class="w-3.5 h-3.5 shrink-0" />
+                <span>{{ flashSaleCountdown }}</span>
+              </div>
+            </div>
+
+            <div class="space-y-4">
+              <component
+                :is="idx === 0 ? 'h1' : 'h2'"
+                class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50 leading-[1.12] [text-wrap:balance]"
+              >
+                {{ slide.title }}
+              </component>
+              <p class="text-base text-slate-600 dark:text-slate-300/90 leading-relaxed max-w-xl">
+                {{ slide.subtitle }}
+              </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3 pt-1">
+              <NuxtLink
+                v-if="!slide.primaryTo.startsWith('#')"
+                :to="slide.primaryTo"
+                class="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-semibold text-white bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 shadow-sm shadow-crimson-500/20 dark:shadow-[0_0_20px_rgba(225,29,72,0.35)] transition-all duration-200 whitespace-nowrap"
+              >
+                <span>{{ slide.primaryLabel }}</span>
+                <ArrowRight class="w-4 h-4" />
+              </NuxtLink>
+              <a
+                v-else
+                :href="slide.primaryTo"
+                class="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-semibold text-white bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 shadow-sm shadow-crimson-500/20 dark:shadow-[0_0_20px_rgba(225,29,72,0.35)] transition-all duration-200 whitespace-nowrap"
+              >
+                <span>{{ slide.primaryLabel }}</span>
+                <ArrowRight class="w-4 h-4" />
+              </a>
+
+              <NuxtLink
+                :to="slide.secondaryTo"
+                class="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-semibold text-slate-800 dark:text-slate-100 bg-white/70 dark:bg-slate-900/60 backdrop-blur-xl border border-slate-200/80 dark:border-purple-700/50 hover:border-crimson-500/50 transition-all duration-200 whitespace-nowrap"
+              >
+                <component :is="slide.secondaryIcon" class="w-4 h-4 text-purple-700 dark:text-purple-300" />
+                <span>{{ slide.secondaryLabel }}</span>
+              </NuxtLink>
+            </div>
           </div>
 
-          <div class="space-y-4">
-            <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50 leading-[1.12] [text-wrap:balance]">
-              Selamat datang di Zenpoint, tempat jual akun termurah dan terpercaya.
-            </h1>
-            <p class="text-base text-slate-600 dark:text-slate-400 leading-relaxed max-w-xl">
-              Seluruh transaksi diproses secara aman (secure) langsung bersama Admin resmi melalui WhatsApp.
-            </p>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-3 pt-1">
-            <NuxtLink
-              to="/katalog"
-              class="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-semibold text-white bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 shadow-sm shadow-crimson-500/20 dark:shadow-[0_0_20px_rgba(225,29,72,0.35)] transition-all duration-200 whitespace-nowrap"
-            >
-              <span>Eksplorasi Katalog</span>
-              <ArrowRight class="w-4 h-4" />
-            </NuxtLink>
-            <NuxtLink
-              to="/amanin-akun"
-              class="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-semibold text-slate-800 dark:text-slate-100 bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl border border-slate-200/80 dark:border-purple-800/50 hover:border-crimson-500/50 transition-all duration-200 whitespace-nowrap"
-            >
-              <ShieldCheck class="w-4 h-4 text-purple-700 dark:text-purple-300" />
-              <span>Cara Amanin Akun</span>
-            </NuxtLink>
+          <!-- Slide Visual -->
+          <div class="lg:col-span-5 relative aspect-video lg:aspect-auto lg:min-h-[420px] bg-slate-950 overflow-hidden">
+            <div v-if="!heroLoadedMap[idx]" class="absolute inset-0 zen-shimmer" aria-hidden="true" />
+            <img
+              :src="slide.image"
+              :alt="slide.imageAlt"
+              loading="lazy"
+              decoding="async"
+              referrerpolicy="no-referrer"
+              @load="heroLoadedMap[idx] = true"
+              class="w-full h-full object-cover lg:absolute lg:inset-0 transition-opacity duration-500"
+              :class="heroLoadedMap[idx] ? 'opacity-100' : 'opacity-0'"
+            />
+            <div class="absolute inset-0 bg-gradient-to-t lg:bg-gradient-to-r from-slate-950/60 via-purple-950/20 to-transparent pointer-events-none" />
           </div>
         </div>
+      </div>
 
-        <!-- Right Visual -->
-        <div class="lg:col-span-5 relative aspect-video lg:aspect-auto lg:min-h-full bg-slate-950 overflow-hidden">
-          <div v-if="!heroLoaded" class="absolute inset-0 zen-shimmer" aria-hidden="true" />
-          <img
-            ref="heroImg"
-            src="/images/hero-showcase.jpg"
-            alt="Etalase akun game ZEN POIN"
-            decoding="async"
-            referrerpolicy="no-referrer"
-            @load="heroLoaded = true"
-            class="w-full h-full object-cover lg:absolute lg:inset-0 transition-opacity duration-500"
-            :class="heroLoaded ? 'opacity-100' : 'opacity-0'"
-          />
-          <div class="absolute inset-0 bg-gradient-to-r from-slate-950/35 via-transparent to-purple-950/25 pointer-events-none" />
-        </div>
+      <!-- Carousel Controls (Left / Right) -->
+      <button
+        type="button"
+        @click="prevSlide"
+        aria-label="Slide sebelumnya"
+        class="hidden sm:grid place-items-center absolute left-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-white/80 dark:bg-slate-950/75 backdrop-blur-xl border border-slate-200/80 dark:border-purple-800/60 text-slate-800 dark:text-slate-100 hover:border-crimson-500/60 hover:text-crimson-600 dark:hover:text-crimson-400 transition-colors"
+      >
+        <ChevronLeft class="w-5 h-5" />
+      </button>
+      <button
+        type="button"
+        @click="nextSlide"
+        aria-label="Slide berikutnya"
+        class="hidden sm:grid place-items-center absolute right-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-white/80 dark:bg-slate-950/75 backdrop-blur-xl border border-slate-200/80 dark:border-purple-800/60 text-slate-800 dark:text-slate-100 hover:border-crimson-500/60 hover:text-crimson-600 dark:hover:text-crimson-400 transition-colors"
+      >
+        <ChevronRight class="w-5 h-5" />
+      </button>
+
+      <!-- Bottom Progress Dots -->
+      <div class="absolute bottom-5 left-8 sm:left-10 lg:left-14 z-20 flex items-center gap-2">
+        <button
+          v-for="(slide, idx) in heroSlides"
+          :key="`dot-${slide.id}`"
+          type="button"
+          @click="goToSlide(idx)"
+          :aria-label="`Pindah ke slide ${idx + 1}`"
+          :aria-current="activeSlide === idx ? 'true' : undefined"
+          class="h-2 rounded-full transition-all duration-300"
+          :class="activeSlide === idx
+            ? 'w-8 bg-crimson-600 dark:bg-crimson-500'
+            : 'w-2 bg-slate-400/50 dark:bg-slate-500/50 hover:bg-crimson-400'"
+        />
       </div>
     </section>
 
-    <!-- 2. Live Operational Hours Widget -->
-    <section class="space-y-6">
+    <!-- 2. Flash Sale Aktif (Hanya tampil jika Event aktif & stok tersedia) -->
+    <section
+      v-if="isFlashSaleLive && flashSaleHighlights.length"
+      class="space-y-6 p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-crimson-50/90 via-white/85 to-purple-50/90 dark:from-crimson-950/35 dark:via-slate-900/90 dark:to-purple-950/55 backdrop-blur-xl border border-crimson-200/80 dark:border-crimson-500/35 shadow-sm dark:shadow-none"
+    >
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-1.5">
+          <div class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-crimson-600 dark:text-crimson-400">
+            <Zap class="w-4 h-4" />
+            <span>Flash Sale Aktif</span>
+          </div>
+          <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
+            {{ flashSaleSettings?.title || 'Flash Sale Spesial' }}
+          </h2>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-crimson-600/15 border border-crimson-500/40 text-crimson-600 dark:text-crimson-300">
+            <Clock class="w-4 h-4 shrink-0" />
+            <span class="font-mono text-sm font-bold tracking-wider tabular-nums">
+              {{ flashSaleCountdown }}
+            </span>
+          </div>
+
+          <NuxtLink
+            to="/flash-sale"
+            class="inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-sm font-semibold text-white bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 shadow-sm shadow-crimson-500/20 transition-colors whitespace-nowrap"
+          >
+            <span>Lihat Semua</span>
+            <ChevronRight class="w-4 h-4" />
+          </NuxtLink>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <AccountCard
+          v-for="item in flashSaleHighlights"
+          :key="item.id"
+          :account="item"
+          :genre="genreMap[item.game] || ''"
+        />
+      </div>
+    </section>
+
+    <!-- 3. Live Operational Hours Widget -->
+    <section id="jam-operasional" class="space-y-6 scroll-mt-24">
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div class="space-y-1">
           <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
@@ -295,7 +519,7 @@ const heroImg = ref(null)
       </div>
     </section>
 
-    <!-- 3. Tentang JB (Apple Bento Grid) -->
+    <!-- 4. Tentang JB (Apple Bento Grid) -->
     <section class="space-y-6">
       <div class="space-y-1">
         <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
@@ -337,7 +561,7 @@ const heroImg = ref(null)
           </div>
         </article>
 
-        <!-- Bento Card 3 (Wide bottom bento accent) -->
+        <!-- Bento Card 3 -->
         <article class="md:col-span-3 p-7 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div class="flex flex-col sm:flex-row sm:items-center gap-5">
             <span class="w-12 h-12 rounded-2xl bg-purple-100 dark:bg-purple-950/80 text-purple-800 dark:text-purple-200 grid place-items-center shrink-0">
@@ -363,7 +587,7 @@ const heroImg = ref(null)
       </div>
     </section>
 
-    <!-- 4. Game Terpopuler (Dynamic from Supabase `games` table) -->
+    <!-- 5. Game Terpopuler (Dynamic from Supabase `games` table) -->
     <section class="space-y-6">
       <div class="flex items-end justify-between gap-4">
         <div class="space-y-1">
@@ -414,7 +638,7 @@ const heroImg = ref(null)
       </div>
     </section>
 
-    <!-- 5B. Penawaran Promo (Max 3 available promo accounts) -->
+    <!-- 6. Penawaran Promo (Max 3 available promo accounts) -->
     <section v-if="promoHighlights.length" class="space-y-6">
       <div class="flex items-end justify-between gap-4">
         <div class="space-y-1">
@@ -445,7 +669,7 @@ const heroImg = ref(null)
       </div>
     </section>
 
-    <!-- 5C. Akun Pilihan Terbaik (Max 3 available best accounts) -->
+    <!-- 7. Akun Pilihan Terbaik (Max 3 available best accounts) -->
     <section class="space-y-6">
       <div class="flex items-end justify-between gap-4">
         <div class="space-y-1">

@@ -19,7 +19,16 @@ export const formatRupiah = (amount: number | string | null | undefined) => {
   }).format(numeric)
 }
 
-export const getEffectivePrice = (account: { price?: number; is_promo?: boolean; promo_price?: number | null }) => {
+export const getEffectivePrice = (account: {
+  price?: number
+  is_promo?: boolean
+  promo_price?: number | null
+  is_flash_sale?: boolean
+  flash_sale_price?: number | null
+}) => {
+  if (account?.is_flash_sale && account?.flash_sale_price) {
+    return Number(account.flash_sale_price)
+  }
   if (account?.is_promo && account?.promo_price) {
     return Number(account.promo_price)
   }

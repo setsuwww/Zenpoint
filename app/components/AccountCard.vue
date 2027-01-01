@@ -1,5 +1,5 @@
 <script setup>
-import { MessageCircle, Gamepad2, Calendar, Tag } from 'lucide-vue-next'
+import { MessageCircle, Gamepad2, Calendar, Tag, Zap } from 'lucide-vue-next'
 
 const props = defineProps({
   account: {
@@ -11,6 +11,8 @@ const props = defineProps({
     default: '',
   },
 })
+
+const { isLive: isFlashSaleLive } = useFlashSale()
 
 const imgEl = ref(null)
 const imageLoaded = ref(false)
@@ -35,22 +37,36 @@ watch(() => props.account.cover_image, () => {
 
 onMounted(checkCached)
 
+const hasActiveFlashSale = computed(() =>
+  isFlashSaleLive.value &&
+  props.account.status !== 'sold' &&
+  Boolean(props.account.is_flash_sale) &&
+  Boolean(props.account.flash_sale_price)
+)
+
+const displayPrice = computed(() => {
+  if (hasActiveFlashSale.value) return props.account.flash_sale_price
+  if (props.account.is_promo && props.account.promo_price) return props.account.promo_price
+  return props.account.price
+})
+
+const hasDiscount = computed(() => Number(displayPrice.value) < Number(props.account.price))
+
 const discountPercent = computed(() => {
-  if (!props.account.is_promo || !props.account.promo_price) return 0
-  return calcDiscountPercent(props.account.price, props.account.promo_price)
+  if (!hasDiscount.value) return 0
+  return calcDiscountPercent(props.account.price, displayPrice.value)
 })
 
 const waLink = computed(() => {
-  const finalPrice = props.account.is_promo && props.account.promo_price
-    ? formatRupiah(props.account.promo_price)
-    : formatRupiah(props.account.price)
+  const finalPrice = formatRupiah(displayPrice.value)
+  const label = hasActiveFlashSale.value ? ' (Harga Flash Sale)' : ''
 
   const message =
     `Halo Admin ZEN POIN, saya ingin memesan akun berikut:\n\n` +
     `Game: ${props.account.game}\n` +
     `Judul: ${props.account.title}\n` +
     `Kode/ID: ${props.account.code} (${props.account.account_id})\n` +
-    `Harga: ${finalPrice}\n\n` +
+    `Harga: ${finalPrice}${label}\n\n` +
     `Apakah akun ini masih tersedia?`
 
   return buildWhatsAppUrl(message)
@@ -63,7 +79,6 @@ const waLink = computed(() => {
   >
     <!-- 16:9 Media Frame (Prevents CLS) -->
     <div class="relative aspect-video overflow-hidden bg-slate-200 dark:bg-slate-950">
-      <!-- Skeleton Shimmer while loading -->
       <div
         v-if="account.cover_image && !imageLoaded && !imageFailed"
         class="absolute inset-0 zen-shimmer"
@@ -96,7 +111,6 @@ const waLink = computed(() => {
         </div>
       </div>
 
-      <!-- Contrast Scrim -->
       <div class="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-transparent to-slate-950/20 pointer-events-none" />
 
       <!-- Game Badge -->
@@ -104,9 +118,16 @@ const waLink = computed(() => {
         {{ account.game }}
       </span>
 
-      <!-- Promo Badge -->
+      <!-- Flash Sale / Promo Badge -->
       <span
-        v-if="account.status !== 'sold' && account.is_promo"
+        v-if="hasActiveFlashSale"
+        class="absolute top-3 right-3 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-crimson-600 text-white text-xs font-semibold shadow-sm shadow-crimson-900/40"
+      >
+        <Zap class="w-3 h-3" />
+        <span>Flash Sale</span>
+      </span>
+      <span
+        v-else-if="account.status !== 'sold' && account.is_promo"
         class="absolute top-3 right-3 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-crimson-600 text-white text-xs font-semibold shadow-sm shadow-crimson-900/40"
       >
         <Tag class="w-3 h-3" />
@@ -151,12 +172,12 @@ const waLink = computed(() => {
       <div class="pt-3 border-t border-slate-200/70 dark:border-purple-900/30 space-y-3.5">
         <div class="flex items-end justify-between gap-2">
           <div>
-            <template v-if="account.is_promo && account.promo_price">
+            <template v-if="hasDiscount">
               <div class="text-xs text-slate-400 line-through tabular-nums">
                 {{ formatRupiah(account.price) }}
               </div>
               <div class="text-lg font-extrabold text-crimson-600 dark:text-crimson-400 tabular-nums leading-tight">
-                {{ formatRupiah(account.promo_price) }}
+                {{ formatRupiah(displayPrice) }}
               </div>
             </template>
             <template v-else>
