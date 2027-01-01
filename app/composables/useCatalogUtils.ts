@@ -1,3 +1,11 @@
+export const ACCOUNTS_WITH_GAME_SELECT = '*, games(id, name, icon_url)'
+
+export const getAccountGameId = (account: { game_id?: string | null; games?: { id?: string } | null }) =>
+  account?.game_id || account?.games?.id || ''
+
+export const getAccountGameName = (account: { games?: { name?: string } | null }) =>
+  account?.games?.name || 'Game Tidak Dikenal'
+
 export const formatRupiah = (amount: number | string | null | undefined) => {
   const numeric = Number(amount || 0)
   return new Intl.NumberFormat('id-ID', {

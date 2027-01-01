@@ -8,6 +8,9 @@ const props = defineProps({
   },
 })
 
+const gameName = computed(() => getAccountGameName(props.account))
+const gameIconUrl = computed(() => props.account?.games?.icon_url || '')
+
 const { isLive: isFlashSaleLive } = useFlashSale()
 const {
   isClockReady,
@@ -80,7 +83,7 @@ const orderMessage = computed(() => {
       : ''
 
   return buildAccountOrderMessage({
-    game: props.account.game,
+    game: gameName.value,
     title: props.account.title,
     code: props.account.code,
     accountId: props.account.account_id,
@@ -141,15 +144,24 @@ const manualAdminOptions = computed(() => [
       >
         <div class="space-y-1.5 text-slate-200">
           <Gamepad2 class="w-7 h-7 mx-auto text-purple-300" />
-          <p class="text-xs font-medium">{{ account.game }}</p>
+          <p class="text-xs font-medium">{{ gameName }}</p>
         </div>
       </div>
 
       <div class="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-transparent to-slate-950/20 pointer-events-none" />
 
-      <!-- Game Badge -->
-      <span class="absolute top-3 left-3 px-3 py-1 rounded-full bg-purple-900/90 text-purple-200 text-xs font-medium backdrop-blur-md">
-        {{ account.game }}
+      <!-- Joined Game Badge -->
+      <span class="absolute top-3 left-3 inline-flex items-center gap-1.5 pl-1.5 pr-3 py-1 rounded-full bg-purple-900/90 text-purple-100 text-xs font-medium backdrop-blur-md">
+        <img
+          v-if="gameIconUrl"
+          :src="gameIconUrl"
+          :alt="gameName"
+          loading="lazy"
+          decoding="async"
+          class="w-4 h-4 rounded-full object-cover shrink-0"
+        />
+        <Gamepad2 v-else class="w-3.5 h-3.5 text-purple-300 shrink-0 ml-1" />
+        <span>{{ gameName }}</span>
       </span>
 
       <!-- Flash Sale / Promo Badge -->

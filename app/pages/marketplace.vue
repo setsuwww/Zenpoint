@@ -9,22 +9,17 @@ const route = useRoute()
 const router = useRouter()
 const supabase = useSupabase()
 
-const selectedGame = ref(route.query.game ? String(route.query.game) : 'ALL')
+const selectedGameId = ref(route.query.gameId ? String(route.query.gameId) : 'all')
 const sortBy = ref('newest')
-
-// Sinkronkan otomatis setiap kali user mengklik game baru dari dropdown Navbar atau Beranda
-watch(
-  () => route.query.game,
-  (newGame) => {
-    selectedGame.value = newGame ? String(newGame) : 'ALL'
-  },
-  { immediate: true }
-)
 
 const { data: marketplaceData, refresh } = await useAsyncData('marketplace-data', async () => {
   const [gamesRes, accountsRes] = await Promise.all([
     supabase.from('games').select('*').order('created_at', { ascending: true }),
-    supabase.from('accounts').select('*').eq('status', 'available').order('created_at', { ascending: false }),
+    supabase
+      .from('accounts')
+      .select(ACCOUNTS_WITH_GAME_SELECT)
+      .eq('status', 'available')
+      .order('created_at', { ascending: false }),
   ])
   return {
     games: gamesRes.data || [],
@@ -32,41 +27,64 @@ const { data: marketplaceData, refresh } = await useAsyncData('marketplace-data'
   }
 })
 
+const games = computed(() => marketplaceData.value?.games || [])
+const allAvailableAccounts = computed(() => marketplaceData.value?.accounts || [])
+
+const syncFromRoute = () => {
+  if (route.query.gameId) {
+    selectedGameId.value = String(route.query.gameId)
+    return
+  }
+  if (route.query.game) {
+    const legacyName = String(route.query.game).toLowerCase()
+    const match = games.value.find(g => g.name.toLowerCase() === legacyName)
+    selectedGameId.value = match ? match.id : 'all'
+    return
+  }
+  selectedGameId.value = 'all'
+}
+
+watch(
+  () => [route.query.gameId, route.query.game, games.value.length],
+  syncFromRoute,
+  { immediate: true }
+)
+
 onMounted(() => {
   refresh()
 })
 
-const games = computed(() => marketplaceData.value?.games || [])
-const allAvailableAccounts = computed(() => marketplaceData.value?.accounts || [])
-
-const countsByGame = computed(() => {
+const countsByGameId = computed(() => {
   const counts = {}
   allAvailableAccounts.value.forEach((item) => {
-    counts[item.game] = (counts[item.game] || 0) + 1
+    const gid = getAccountGameId(item)
+    if (gid) counts[gid] = (counts[gid] || 0) + 1
   })
   return counts
 })
 
-const controlSelectedGame = computed(() =>
-  selectedGame.value === 'ALL' ? 'all' : selectedGame.value
-)
+const selectedGameName = computed(() => {
+  if (selectedGameId.value === 'all') return ''
+  return games.value.find(g => g.id === selectedGameId.value)?.name || ''
+})
 
-const updateGameQuery = (game) => {
-  const nextGame = !game || game === 'all' ? 'ALL' : game
-  selectedGame.value = nextGame
+const updateGameQuery = (gameId) => {
+  const nextId = !gameId || gameId === 'all' ? 'all' : String(gameId)
+  selectedGameId.value = nextId
   const nextQuery = { ...route.query }
   delete nextQuery.q
-  if (nextGame === 'ALL') {
-    delete nextQuery.game
+  delete nextQuery.game
+  if (nextId === 'all') {
+    delete nextQuery.gameId
   } else {
-    nextQuery.game = nextGame
+    nextQuery.gameId = nextId
   }
   router.replace({ query: nextQuery })
 }
 
 const filteredAccounts = computed(() => {
   const list = allAvailableAccounts.value.filter(
-    item => selectedGame.value === 'ALL' || item.game === selectedGame.value
+    item => selectedGameId.value === 'all' || getAccountGameId(item) === selectedGameId.value
   )
 
   if (sortBy.value === 'price-asc') {
@@ -79,7 +97,7 @@ const filteredAccounts = computed(() => {
 })
 
 const resetFilters = () => {
-  selectedGame.value = 'ALL'
+  selectedGameId.value = 'all'
   sortBy.value = 'newest'
   router.replace({ query: {} })
 }
@@ -100,14 +118,14 @@ const resetFilters = () => {
       </div>
     </section>
 
-    <!-- Active Filter Pill Banner (From Navbar Dropdown / Beranda) -->
+    <!-- Active Filter Pill Banner -->
     <section
-      v-if="selectedGame !== 'ALL'"
+      v-if="selectedGameId !== 'all'"
       class="flex flex-wrap items-center gap-3 p-4 rounded-2xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-purple-200/80 dark:border-purple-900/50 shadow-sm dark:shadow-none"
     >
       <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-crimson-600 text-white text-xs sm:text-sm font-semibold">
         <Filter class="w-3.5 h-3.5 shrink-0" />
-        <span>Menampilkan akun: {{ selectedGame }}</span>
+        <span>Menampilkan akun: {{ selectedGameName || 'Game pilihan' }}</span>
         <button
           type="button"
           @click="updateGameQuery('all')"
@@ -128,14 +146,14 @@ const resetFilters = () => {
       </button>
     </section>
 
-    <!-- Clean Filter Controls (Horizontal Game Pills + Dropdown Game & Sort) -->
+    <!-- Clean Filter Controls -->
     <CatalogControls
       :games="games"
-      :counts-by-game="countsByGame"
+      :counts-by-game-id="countsByGameId"
       :total-count="allAvailableAccounts.length"
       :filtered-count="filteredAccounts.length"
-      :selected-game="controlSelectedGame"
-      @update:selected-game="updateGameQuery"
+      :selected-game-id="selectedGameId"
+      @update:selected-game-id="updateGameQuery"
       v-model:sort-by="sortBy"
       @reset="resetFilters"
     />

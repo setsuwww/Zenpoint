@@ -68,7 +68,7 @@ const showFeedback = (type, message) => {
 const { data: adminData, refresh } = await useAsyncData('admin-dashboard-data', async () => {
   const [gamesRes, accountsRes, tutorialsRes, socialsRes] = await Promise.all([
     supabase.from('games').select('*').order('created_at', { ascending: false }),
-    supabase.from('accounts').select('*').order('created_at', { ascending: false }),
+    supabase.from('accounts').select(ACCOUNTS_WITH_GAME_SELECT).order('created_at', { ascending: false }),
     supabase.from('tutorials').select('*').order('created_at', { ascending: false }),
     supabase.from('socials').select('*').order('created_at', { ascending: true }),
   ])
@@ -85,8 +85,8 @@ const accounts = computed(() => adminData.value?.accounts || [])
 const tutorials = computed(() => adminData.value?.tutorials || [])
 const socials = computed(() => adminData.value?.socials || [])
 
-const getAccountCountForGame = (gameName) =>
-  accounts.value.filter(a => a.game === gameName).length
+const getAccountCountForGame = (gameId) =>
+  accounts.value.filter(a => getAccountGameId(a) === gameId).length
 
 // Auth handlers
 const handleLogin = async () => {
@@ -168,9 +168,6 @@ const handleAddGame = async () => {
     gameForm.name = ''
     clearGameIcon()
     await refresh()
-    if (!accountForm.game) {
-      accountForm.game = trimmedName
-    }
   } catch (err) {
     showFeedback('error', `Gagal menambahkan game: ${err?.message || 'terjadi kesalahan.'}`)
   } finally {
@@ -199,7 +196,7 @@ const accountForm = reactive({
   code: '',
   title: '',
   account_id: '',
-  game: '',
+  game_id: '',
   price: '',
   is_promo: false,
   promo_price: '',
@@ -211,8 +208,8 @@ const accountForm = reactive({
 })
 
 watch(games, (list) => {
-  if (list.length && (!accountForm.game || !list.some(g => g.name === accountForm.game))) {
-    accountForm.game = list[0].name
+  if (list.length && (!accountForm.game_id || !list.some(g => g.id === accountForm.game_id))) {
+    accountForm.game_id = list[0].id
   }
 }, { immediate: true })
 
@@ -232,7 +229,7 @@ const clearAccountFile = () => {
 }
 
 const handleAddAccount = async () => {
-  if (!accountForm.game) {
+  if (!accountForm.game_id) {
     showFeedback('error', 'Tambahkan minimal satu game terlebih dahulu pada tab Kelola Game Baru.')
     return
   }
@@ -260,7 +257,7 @@ const handleAddAccount = async () => {
       code: accountForm.code,
       title: accountForm.title,
       account_id: accountForm.account_id,
-      game: accountForm.game,
+      game_id: accountForm.game_id,
       cover_image: publicUrlData.publicUrl,
       price: Number(accountForm.price),
       is_promo: accountForm.is_promo,
@@ -279,7 +276,7 @@ const handleAddAccount = async () => {
       code: '',
       title: '',
       account_id: '',
-      game: games.value[0]?.name || '',
+      game_id: games.value[0]?.id || '',
       price: '',
       is_promo: false,
       promo_price: '',
@@ -316,7 +313,7 @@ const filteredAdminAccounts = computed(() => {
       !q ||
       String(item.title || '').toLowerCase().includes(q) ||
       String(item.code || '').toLowerCase().includes(q) ||
-      String(item.game || '').toLowerCase().includes(q)
+      String(getAccountGameName(item) || '').toLowerCase().includes(q)
     return matchStatus && matchSearch
   })
 })
@@ -839,7 +836,7 @@ const inputClasses =
                     {{ game.name }}
                   </h3>
                   <p class="text-xs text-slate-600 dark:text-slate-400 tabular-nums">
-                    {{ getAccountCountForGame(game.name) }} akun tersedia
+                    {{ getAccountCountForGame(game.id) }} akun tersedia
                   </p>
                 </div>
               </div>
@@ -892,9 +889,9 @@ const inputClasses =
               <label for="acc-game" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Pilih Game (otomatis dari tabel games)
               </label>
-              <select id="acc-game" v-model="accountForm.game" required :class="inputClasses">
+              <select id="acc-game" v-model="accountForm.game_id" required :class="inputClasses">
                 <option v-if="!games.length" value="" disabled>Belum ada game terdaftar</option>
-                <option v-for="game in games" :key="game.id" :value="game.name">
+                <option v-for="game in games" :key="game.id" :value="game.id">
                   {{ game.name }}
                 </option>
               </select>
@@ -1131,7 +1128,7 @@ const inputClasses =
                   </div>
                   <div class="min-w-0 space-y-0.5">
                     <p class="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
-                      {{ item.code }} · {{ item.game }}
+                      {{ item.code }} · {{ getAccountGameName(item) }}
                     </p>
                     <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50 truncate">
                       {{ item.title }}
@@ -1541,7 +1538,7 @@ const inputClasses =
                   </div>
                   <div class="min-w-0 space-y-0.5">
                     <p class="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
-                      {{ item.code }} · {{ item.game }}
+                      {{ item.code }} · {{ getAccountGameName(item) }}
                     </p>
                     <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50 truncate">
                       {{ item.title }}

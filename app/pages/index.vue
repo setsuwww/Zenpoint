@@ -33,25 +33,25 @@ const { data: catalogData, refresh: refreshHome } = await useAsyncData('home-cat
     supabase.from('games').select('*').order('created_at', { ascending: true }),
     supabase
       .from('accounts')
-      .select('*')
+      .select(ACCOUNTS_WITH_GAME_SELECT)
       .eq('status', 'available')
       .eq('is_flash_sale', true)
       .order('created_at', { ascending: false }),
     supabase
       .from('accounts')
-      .select('*')
+      .select(ACCOUNTS_WITH_GAME_SELECT)
       .eq('status', 'available')
       .eq('is_promo', true)
       .order('created_at', { ascending: false }),
     supabase
       .from('accounts')
-      .select('*')
+      .select(ACCOUNTS_WITH_GAME_SELECT)
       .eq('status', 'available')
       .eq('is_best', true)
       .order('created_at', { ascending: false }),
     supabase
       .from('accounts')
-      .select('*')
+      .select(ACCOUNTS_WITH_GAME_SELECT)
       .eq('status', 'available'),
   ])
 
@@ -70,8 +70,8 @@ const promoHighlights = computed(() => catalogData.value?.promoAccounts || [])
 const bestHighlights = computed(() => catalogData.value?.bestAccounts || [])
 const availableAccounts = computed(() => catalogData.value?.availableAccounts || [])
 
-const getGameCount = (gameName) =>
-  availableAccounts.value.filter(a => a.game === gameName).length
+const getGameCount = (gameId) =>
+  availableAccounts.value.filter(a => getAccountGameId(a) === gameId).length
 
 // === Hero Horizontal Auto-Carousel (6000ms) ===
 const activeSlide = ref(0)
@@ -637,7 +637,7 @@ const rekberWaUrl = computed(() =>
         <NuxtLink
           v-for="game in games"
           :key="game.id"
-          :to="{ path: '/marketplace', query: { game: game.name } }"
+          :to="{ path: '/marketplace', query: { gameId: game.id } }"
           class="group p-4 sm:p-5 rounded-2xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none transition-all duration-200 hover:-translate-y-0.5 hover:border-crimson-500/50 flex flex-col gap-3.5"
         >
           <GameIcon
@@ -652,7 +652,7 @@ const rekberWaUrl = computed(() =>
               {{ game.name }}
             </h3>
             <p class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-              {{ getGameCount(game.name) }} akun tersedia
+              {{ getGameCount(game.id) }} akun tersedia
             </p>
           </div>
         </NuxtLink>

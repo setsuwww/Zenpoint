@@ -9,12 +9,19 @@ export interface GameRow {
   created_at: string
 }
 
+export interface JoinedGame {
+  id: string
+  name: string
+  icon_url: string
+}
+
 export interface AccountRow {
   id: string
   code: string
   title: string
   account_id: string
-  game: string
+  game_id: string
+  games?: JoinedGame | null
   cover_image: string
   price: number
   is_promo: boolean
@@ -48,29 +55,40 @@ const seedGames = (): GameRow[] =>
     created_at: item.created_at || new Date().toISOString(),
   }))
 
-const seedAccounts = (): AccountRow[] =>
-  (accountsData as Array<Record<string, any>>).map((item, idx) => ({
-    id: item.id,
-    code: item.id,
-    title: item.title,
-    account_id: item.accountId,
-    game: item.game,
-    cover_image: item.coverImage,
-    price: item.price,
-    is_promo: Boolean(item.isPromo),
-    promo_price: item.promoPrice ?? null,
-    promo_label: item.promoLabel || null,
-    is_flash_sale: Boolean(item.isFlashSale),
-    flash_sale_price: item.flashSalePrice ?? null,
-    is_best: Boolean(item.isBestAccount),
-    status: item.status || 'available',
-    sold_date: item.soldDate || null,
-    description: item.description || '',
-    created_at: new Date(Date.now() - idx * 60000).toISOString(),
-  }))
+const seedAccounts = (games: GameRow[]): AccountRow[] => {
+  const idByName = new Map(games.map(g => [g.name.toLowerCase(), g.id]))
+
+  return (accountsData as Array<Record<string, any>>).map((item, idx) => {
+    const gameId =
+      item.game_id ||
+      item.gameId ||
+      idByName.get(String(item.game || '').toLowerCase()) ||
+      games[0]?.id ||
+      ''
+
+    return {
+      id: item.id,
+      code: item.id,
+      title: item.title,
+      account_id: item.accountId,
+      game_id: gameId,
+      cover_image: item.coverImage,
+      price: item.price,
+      is_promo: Boolean(item.isPromo),
+      promo_price: item.promoPrice ?? null,
+      promo_label: item.promoLabel || null,
+      is_flash_sale: Boolean(item.isFlashSale),
+      flash_sale_price: item.flashSalePrice ?? null,
+      is_best: Boolean(item.isBestAccount),
+      status: item.status || 'available',
+      sold_date: item.soldDate || null,
+      description: item.description || '',
+      created_at: new Date(Date.now() - idx * 60000).toISOString(),
+    }
+  })
+}
 
 const seedFlashSaleSettings = (): FlashSaleSettingsRow[] => {
-  // Default active Flash Sale event ending ~18 hours from startup for immediate preview
   const defaultEnd = new Date(Date.now() + 18 * 60 * 60 * 1000).toISOString()
   return [
     {
@@ -84,9 +102,10 @@ const seedFlashSaleSettings = (): FlashSaleSettingsRow[] => {
 }
 
 const createMockSupabase = () => {
+  const initialGames = seedGames()
   const tables: Record<string, Array<Record<string, any>>> = {
-    games: seedGames(),
-    accounts: seedAccounts(),
+    games: initialGames,
+    accounts: seedAccounts(initialGames),
     flash_sale_settings: seedFlashSaleSettings(),
     tutorials: [],
     socials: [],
@@ -100,10 +119,21 @@ const createMockSupabase = () => {
     return tables[table]
   }
 
-  const buildSelect = (table: string) => {
+  const attachGamesJoin = (row: Record<string, any>) => {
+    const game = getRows('games').find(g => g.id === row.game_id)
+    return {
+      ...row,
+      games: game
+        ? { id: game.id, name: game.name, icon_url: game.icon_url }
+        : null,
+    }
+  }
+
+  const buildSelect = (table: string, columns = '*') => {
     const filters: Array<(row: Record<string, any>) => boolean> = []
     let orderCol: string | null = null
     let orderAsc = true
+    const wantsGamesJoin = table === 'accounts' && /games\s*\(/.test(columns)
 
     const run = async () => {
       let result = getRows(table).filter(row => filters.every(fn => fn(row)))
@@ -113,6 +143,9 @@ const createMockSupabase = () => {
           const bv = String(b[orderCol!] ?? '')
           return orderAsc ? av.localeCompare(bv) : bv.localeCompare(av)
         })
+      }
+      if (wantsGamesJoin) {
+        result = result.map(attachGamesJoin)
       }
       return { data: result, error: null }
     }
@@ -145,8 +178,8 @@ const createMockSupabase = () => {
   return {
     from(table: string) {
       return {
-        select() {
-          return buildSelect(table)
+        select(columns = '*') {
+          return buildSelect(table, columns)
         },
         async insert(payload: Record<string, any>) {
           const rows = getRows(table)
@@ -188,7 +221,7 @@ const createMockSupabase = () => {
             code: payload.code || '',
             title: payload.title || '',
             account_id: payload.account_id || '',
-            game: payload.game || '',
+            game_id: String(payload.game_id || ''),
             cover_image: payload.cover_image || '',
             price: Number(payload.price || 0),
             is_promo: Boolean(payload.is_promo),
@@ -203,7 +236,7 @@ const createMockSupabase = () => {
             created_at: new Date().toISOString(),
           }
           rows.unshift(next)
-          return { data: next, error: null }
+          return { data: attachGamesJoin(next), error: null }
         },
         async upsert(payload: Record<string, any>) {
           const rows = getRows(table)
@@ -280,7 +313,7 @@ const createMockSupabase = () => {
       async signInWithPassword() {
         return {
           data: { user: null, session: null },
-          error: new Error('Supabase belum dikonfigurasi. Atur SUPABASE_URL dan SUPABASE_SECRET_KEY pada environment.'),
+          error: new Error('Supabase belum dikonfigurasi. Atur SUPABASE_URL dan SUPABASE_KEY pada environment.'),
         }
       },
       async signOut() {
@@ -301,7 +334,7 @@ export const useSupabase = () => {
       client = createClient(supabaseUrl, supabaseKey)
     } else {
       if (!warnedMissingSupabase) {
-        console.warn('[AI Studio] SUPABASE_URL/SUPABASE_SECRET_KEY not set — using local sample data for games, accounts, and flash_sale_settings')
+        console.warn('[AI Studio] SUPABASE_URL/SUPABASE_KEY not set — using relational local sample data for games, accounts, and flash_sale_settings')
         warnedMissingSupabase = true
       }
       client = createMockSupabase()

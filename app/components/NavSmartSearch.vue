@@ -31,7 +31,7 @@ const query = ref('')
 const { data: searchData, refresh } = await useAsyncData('navbar-smart-search', async () => {
   const [gamesRes, accountsRes] = await Promise.all([
     supabase.from('games').select('*').order('created_at', { ascending: true }),
-    supabase.from('accounts').select('*').eq('status', 'available'),
+    supabase.from('accounts').select(ACCOUNTS_WITH_GAME_SELECT).eq('status', 'available'),
   ])
   return {
     games: gamesRes.data || [],
@@ -42,10 +42,11 @@ const { data: searchData, refresh } = await useAsyncData('navbar-smart-search', 
 const games = computed(() => searchData.value?.games || [])
 const availableAccounts = computed(() => searchData.value?.accounts || [])
 
-const countsByGame = computed(() => {
+const countsByGameId = computed(() => {
   const counts = {}
   availableAccounts.value.forEach((acc) => {
-    counts[acc.game] = (counts[acc.game] || 0) + 1
+    const gid = getAccountGameId(acc)
+    if (gid) counts[gid] = (counts[gid] || 0) + 1
   })
   return counts
 })
@@ -76,13 +77,13 @@ const selectAllGames = async () => {
   await navigateTo('/marketplace')
 }
 
-const selectGame = async (gameName) => {
+const selectGame = async (gameId) => {
   query.value = ''
   closeDropdown()
   emit('navigate')
   await navigateTo({
     path: '/marketplace',
-    query: { game: gameName },
+    query: { gameId },
   })
 }
 
@@ -97,7 +98,7 @@ const submitKeywordSearch = async () => {
   )
   const target = exact || filteredGames.value[0]
   if (target) {
-    await selectGame(target.name)
+    await selectGame(target.id)
     return
   }
   await selectAllGames()
@@ -206,7 +207,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <!-- Dynamic Game Discovery Grid (Tanpa Genre) -->
+        <!-- Dynamic Game Discovery Grid -->
         <div class="p-3 space-y-2.5 max-h-72 overflow-y-auto">
           <p class="px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             {{ trimmedQuery ? 'Game yang cocok' : 'Pilih game cepat' }}
@@ -220,7 +221,7 @@ onBeforeUnmount(() => {
               v-for="game in filteredGames"
               :key="game.id"
               type="button"
-              @click="selectGame(game.name)"
+              @click="selectGame(game.id)"
               class="group flex items-center gap-3 p-2 rounded-xl border border-transparent hover:border-crimson-500/40 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-all text-left"
             >
               <GameIcon
@@ -234,7 +235,7 @@ onBeforeUnmount(() => {
                   {{ game.name }}
                 </p>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums truncate">
-                  {{ countsByGame[game.name] || 0 }} akun tersedia
+                  {{ countsByGameId[game.id] || 0 }} akun tersedia
                 </p>
               </div>
             </button>

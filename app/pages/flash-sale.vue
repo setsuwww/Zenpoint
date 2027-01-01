@@ -25,7 +25,7 @@ const {
 const { data: flashData, refresh: refreshFlash } = await useAsyncData('flash-sale-page', async () => {
   const { data } = await supabase
     .from('accounts')
-    .select('*')
+    .select(ACCOUNTS_WITH_GAME_SELECT)
     .eq('status', 'available')
     .eq('is_flash_sale', true)
     .order('created_at', { ascending: false })

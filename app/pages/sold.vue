@@ -10,7 +10,7 @@ const supabase = useSupabase()
 const { data: soldData, refresh } = await useAsyncData('sold-data', async () => {
   const { data } = await supabase
     .from('accounts')
-    .select('*')
+    .select(ACCOUNTS_WITH_GAME_SELECT)
     .eq('status', 'sold')
     .order('created_at', { ascending: false })
   return data || []
