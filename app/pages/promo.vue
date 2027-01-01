@@ -1,8 +1,24 @@
 <script setup>
 import { Tag, RotateCcw, SearchX } from 'lucide-vue-next'
 
-useHead({
-  title: 'Etalase Promo — ZENPOIN',
+useSeoMeta({
+  title: 'Etalase Promo Akun Game',
+  description:
+    'Temukan promo akun game pilihan harga miring di ZENPOIN. Diskon spesial Mobile Legends, Free Fire, PUBG, dan game populer lainnya via WhatsApp Admin.',
+  ogTitle: 'Etalase Promo Akun Game — ZENPOIN',
+  ogDescription:
+    'Promo akun game pilihan harga miring di ZENPOIN dengan transaksi aman langsung via WhatsApp Admin.',
+  ogImage: '/images/og-cover.png',
+  ogImageWidth: 1200,
+  ogImageHeight: 630,
+  ogType: 'website',
+  ogLocale: 'id_ID',
+  ogSiteName: 'ZENPOIN',
+  twitterCard: 'summary_large_image',
+  twitterTitle: 'Etalase Promo Akun Game — ZENPOIN',
+  twitterDescription:
+    'Promo akun game pilihan harga miring di ZENPOIN dengan transaksi aman langsung via WhatsApp Admin.',
+  twitterImage: '/images/og-cover.png',
 })
 
 const route = useRoute()

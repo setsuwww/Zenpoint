@@ -14,8 +14,92 @@ import {
   Zap,
 } from 'lucide-vue-next'
 
+const runtimeConfig = useRuntimeConfig()
+const homeSiteUrl = computed(() => String(runtimeConfig.public.siteUrl || 'https://zenpoin.id').replace(/\/$/, ''))
+const homeTitle = 'ZENPOIN — Marketplace Jual Beli Akun Game Termurah & Terpercaya'
+const homeDescription =
+  'ZENPOIN adalah marketplace jual beli akun game termurah dan terpercaya: Mobile Legends, Free Fire, PUBG, HOK, COC, jasa give skin, dan jasa rekber resmi via WhatsApp Admin.'
+
 useHead({
-  title: 'ZENPOIN — Verified Gaming Account & Rekber Marketplace',
+  title: homeTitle,
+  titleTemplate: null,
+  script: computed(() => [
+    {
+      type: 'application/ld+json',
+      innerHTML: JSON.stringify({
+        '@context': 'https://schema.org',
+        '@graph': [
+          {
+            '@type': 'Organization',
+            '@id': `${homeSiteUrl.value}/#organization`,
+            name: 'ZENPOIN',
+            url: `${homeSiteUrl.value}/`,
+            logo: `${homeSiteUrl.value}/icon-512.png`,
+            image: `${homeSiteUrl.value}/images/og-cover.png`,
+            description: homeDescription,
+            contactPoint: [
+              {
+                '@type': 'ContactPoint',
+                telephone: `+${ADMIN_1.phone}`,
+                contactType: 'customer service',
+                areaServed: 'ID',
+                availableLanguage: ['Indonesian'],
+              },
+              {
+                '@type': 'ContactPoint',
+                telephone: `+${ADMIN_2.phone}`,
+                contactType: 'customer service',
+                areaServed: 'ID',
+                availableLanguage: ['Indonesian'],
+              },
+            ],
+          },
+          {
+            '@type': 'Store',
+            '@id': `${homeSiteUrl.value}/#store`,
+            name: 'ZENPOIN',
+            url: `${homeSiteUrl.value}/`,
+            image: `${homeSiteUrl.value}/images/og-cover.png`,
+            logo: `${homeSiteUrl.value}/icon-512.png`,
+            description: homeDescription,
+            priceRange: 'Rp',
+            currenciesAccepted: 'IDR',
+            openingHoursSpecification: [
+              {
+                '@type': 'OpeningHoursSpecification',
+                dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+                opens: '07:00',
+                closes: '23:59',
+              },
+              {
+                '@type': 'OpeningHoursSpecification',
+                dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+                opens: '00:00',
+                closes: '04:00',
+              },
+            ],
+          },
+        ],
+      }),
+    },
+  ]),
+})
+
+useSeoMeta({
+  title: homeTitle,
+  description: homeDescription,
+  ogTitle: homeTitle,
+  ogDescription: homeDescription,
+  ogImage: '/images/og-cover.png',
+  ogImageWidth: 1200,
+  ogImageHeight: 630,
+  ogType: 'website',
+  ogLocale: 'id_ID',
+  ogSiteName: 'ZENPOIN',
+  twitterCard: 'summary_large_image',
+  twitterTitle: homeTitle,
+  twitterDescription: homeDescription,
+  twitterImage: '/images/og-cover.png',
 })
 
 const supabase = useSupabase()
@@ -307,7 +391,9 @@ const rekberWaUrl = computed(() =>
             <div v-if="!heroLoadedMap[idx]" class="absolute inset-0 zen-shimmer" aria-hidden="true" />
             <img
               :src="slide.image"
-              :alt="slide.imageAlt"
+              :alt="`${slide.imageAlt} - ZENPOIN`"
+              width="640"
+              height="420"
               loading="lazy"
               decoding="async"
               referrerpolicy="no-referrer"

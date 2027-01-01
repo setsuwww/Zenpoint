@@ -1,8 +1,24 @@
 <script setup>
 import { CheckCircle2, ArrowRight } from 'lucide-vue-next'
 
-useHead({
-  title: 'Riwayat Terjual — ZENPOIN',
+useSeoMeta({
+  title: 'Riwayat Akun Terjual',
+  description:
+    'Lihat arsip riwayat akun game yang telah terjual di ZENPOIN sebagai bukti transaksi aman, cepat, dan terpercaya via WhatsApp Admin.',
+  ogTitle: 'Riwayat Akun Terjual — ZENPOIN',
+  ogDescription:
+    'Arsip riwayat akun game yang telah terjual di ZENPOIN sebagai bukti transaksi aman dan terpercaya.',
+  ogImage: '/images/og-cover.png',
+  ogImageWidth: 1200,
+  ogImageHeight: 630,
+  ogType: 'website',
+  ogLocale: 'id_ID',
+  ogSiteName: 'ZENPOIN',
+  twitterCard: 'summary_large_image',
+  twitterTitle: 'Riwayat Akun Terjual — ZENPOIN',
+  twitterDescription:
+    'Arsip riwayat akun game yang telah terjual di ZENPOIN sebagai bukti transaksi aman dan terpercaya.',
+  twitterImage: '/images/og-cover.png',
 })
 
 const supabase = useSupabase()

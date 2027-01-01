@@ -66,6 +66,8 @@ watch(
           <img
             src="/images/logo.jpeg"
             alt="Logo ZENPOIN"
+            width="32"
+            height="32"
             decoding="async"
             class="w-8 h-8 rounded-full object-cover ring-1 ring-slate-300 dark:ring-crimson-500/60 group-hover:scale-105 transition-transform duration-200"
           />

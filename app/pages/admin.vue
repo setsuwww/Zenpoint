@@ -25,8 +25,10 @@ import {
   Star,
 } from 'lucide-vue-next'
 
-useHead({
-  title: 'Admin Dashboard — ZENPOIN',
+useSeoMeta({
+  title: 'Admin Dashboard',
+  description: 'Panel administrasi internal ZENPOIN.',
+  robots: 'noindex, nofollow',
 })
 
 const supabase = useSupabase()

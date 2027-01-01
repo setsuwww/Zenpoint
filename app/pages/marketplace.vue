@@ -1,8 +1,24 @@
 <script setup>
 import { RotateCcw, SearchX, Filter, X } from 'lucide-vue-next'
 
-useHead({
-  title: 'Marketplace Akun — ZENPOIN',
+useSeoMeta({
+  title: 'Marketplace Akun Game',
+  description:
+    'Jelajahi katalog akun game terverifikasi di ZENPOIN: Mobile Legends, Free Fire, PUBG, HOK, COC, dan lainnya. Harga transparan & transaksi aman via WhatsApp Admin.',
+  ogTitle: 'Marketplace Akun Game — ZENPOIN',
+  ogDescription:
+    'Jelajahi katalog akun game terverifikasi di ZENPOIN dengan filter game dinamis dan transaksi resmi via WhatsApp Admin.',
+  ogImage: '/images/og-cover.png',
+  ogImageWidth: 1200,
+  ogImageHeight: 630,
+  ogType: 'website',
+  ogLocale: 'id_ID',
+  ogSiteName: 'ZENPOIN',
+  twitterCard: 'summary_large_image',
+  twitterTitle: 'Marketplace Akun Game — ZENPOIN',
+  twitterDescription:
+    'Jelajahi katalog akun game terverifikasi di ZENPOIN dengan filter game dinamis dan transaksi resmi via WhatsApp Admin.',
+  twitterImage: '/images/og-cover.png',
 })
 
 const route = useRoute()

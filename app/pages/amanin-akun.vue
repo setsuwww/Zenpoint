@@ -1,7 +1,25 @@
 <script setup>
 import { ShieldAlert, PlayCircle, ExternalLink } from 'lucide-vue-next'
 
-useHead({ title: 'Cara Amanin Akun — ZENPOIN' })
+useSeoMeta({
+  title: 'Cara Amanin Akun Game',
+  description:
+    'Panduan dan video tutorial cara mengamankan akun game setelah pembelian di ZENPOIN: ganti email utama, bind akun, dan tips keamanan anti-hackback.',
+  ogTitle: 'Cara Amanin Akun Game — ZENPOIN',
+  ogDescription:
+    'Panduan dan video tutorial cara mengamankan akun game setelah pembelian di ZENPOIN agar terhindar dari hackback.',
+  ogImage: '/images/og-cover.png',
+  ogImageWidth: 1200,
+  ogImageHeight: 630,
+  ogType: 'website',
+  ogLocale: 'id_ID',
+  ogSiteName: 'ZENPOIN',
+  twitterCard: 'summary_large_image',
+  twitterTitle: 'Cara Amanin Akun Game — ZENPOIN',
+  twitterDescription:
+    'Panduan dan video tutorial cara mengamankan akun game setelah pembelian di ZENPOIN agar terhindar dari hackback.',
+  twitterImage: '/images/og-cover.png',
+})
 
 const supabase = useSupabase()
 

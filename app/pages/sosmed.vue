@@ -1,7 +1,25 @@
 <script setup>
 import { ArrowUpRight, Video, Youtube, Facebook, Instagram, AtSign } from 'lucide-vue-next'
 
-useHead({ title: 'Sosmed Resmi Owner — ZENPOIN' })
+useSeoMeta({
+  title: 'Sosmed Resmi Owner',
+  description:
+    'Daftar kanal media sosial resmi owner ZENPOIN (TikTok, Instagram, YouTube, Facebook). Pastikan hanya bertransaksi melalui kontak resmi ZENPOIN.',
+  ogTitle: 'Sosmed Resmi Owner — ZENPOIN',
+  ogDescription:
+    'Daftar kanal media sosial resmi owner ZENPOIN. Pastikan hanya bertransaksi melalui kontak dan akun resmi.',
+  ogImage: '/images/og-cover.png',
+  ogImageWidth: 1200,
+  ogImageHeight: 630,
+  ogType: 'website',
+  ogLocale: 'id_ID',
+  ogSiteName: 'ZENPOIN',
+  twitterCard: 'summary_large_image',
+  twitterTitle: 'Sosmed Resmi Owner — ZENPOIN',
+  twitterDescription:
+    'Daftar kanal media sosial resmi owner ZENPOIN. Pastikan hanya bertransaksi melalui kontak dan akun resmi.',
+  twitterImage: '/images/og-cover.png',
+})
 
 const supabase = useSupabase()
 

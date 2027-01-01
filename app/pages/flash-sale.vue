@@ -8,8 +8,24 @@ import {
   Layers,
 } from 'lucide-vue-next'
 
-useHead({
-  title: 'Flash Sale — ZENPOIN',
+useSeoMeta({
+  title: 'Flash Sale Akun Game',
+  description:
+    'Promo Flash Sale akun game terbatas di ZENPOIN dengan harga spesial dan countdown real-time. Amankan akun impian Anda langsung via WhatsApp Admin.',
+  ogTitle: 'Flash Sale Akun Game — ZENPOIN',
+  ogDescription:
+    'Promo Flash Sale akun game terbatas di ZENPOIN dengan harga spesial dan countdown real-time.',
+  ogImage: '/images/og-cover.png',
+  ogImageWidth: 1200,
+  ogImageHeight: 630,
+  ogType: 'website',
+  ogLocale: 'id_ID',
+  ogSiteName: 'ZENPOIN',
+  twitterCard: 'summary_large_image',
+  twitterTitle: 'Flash Sale Akun Game — ZENPOIN',
+  twitterDescription:
+    'Promo Flash Sale akun game terbatas di ZENPOIN dengan harga spesial dan countdown real-time.',
+  twitterImage: '/images/og-cover.png',
 })
 
 const supabase = useSupabase()
