@@ -52,13 +52,13 @@ watch(() => route.path, () => {
         <!-- Centered Pill-Tabs Navigation -->
         <nav
           aria-label="Navigasi utama"
-          class="hidden md:flex items-center gap-1 p-1 rounded-full bg-slate-100/90 dark:bg-slate-950/60 border border-slate-200/80 dark:border-purple-900/40"
+          class="hidden lg:flex items-center gap-0.5 p-1 rounded-full bg-slate-100/90 dark:bg-slate-950/60 border border-slate-200/80 dark:border-purple-900/40"
         >
           <NuxtLink
             v-for="item in navItems"
             :key="item.to"
             :to="item.to"
-            class="px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap shrink-0 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson-500"
+            class="px-3 py-1.5 rounded-full text-[13px] font-medium whitespace-nowrap shrink-0 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson-500"
             :class="isActive(item.to)
               ? 'bg-white dark:bg-purple-950/90 text-slate-900 dark:text-slate-50 shadow-sm dark:shadow-none dark:ring-1 dark:ring-purple-700/50'
               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'"
@@ -67,13 +67,17 @@ watch(() => route.path, () => {
           </NuxtLink>
         </nav>
 
-        <!-- Right Controls -->
-        <div class="flex items-center gap-2.5 shrink-0">
+        <!-- Right Controls (Smart Search + Theme + CTA) -->
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="hidden md:block">
+            <NavSmartSearch />
+          </div>
+
           <button
             type="button"
             @click="toggleTheme"
             :aria-label="isDark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'"
-            class="w-10 h-10 rounded-full grid place-items-center bg-slate-100/90 dark:bg-slate-950/60 border border-slate-200/80 dark:border-purple-900/40 text-slate-700 dark:text-slate-200 hover:border-crimson-500/50 hover:text-crimson-600 dark:hover:text-crimson-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson-500"
+            class="w-9 h-9 rounded-full grid place-items-center bg-slate-100/90 dark:bg-slate-950/60 border border-slate-200/80 dark:border-purple-900/40 text-slate-700 dark:text-slate-200 hover:border-crimson-500/50 hover:text-crimson-600 dark:hover:text-crimson-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson-500 shrink-0"
           >
             <Sun v-if="isDark" class="w-4 h-4" />
             <Moon v-else class="w-4 h-4" />
@@ -81,7 +85,7 @@ watch(() => route.path, () => {
 
           <NuxtLink
             to="/admin"
-            class="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap shrink-0 transition-all duration-200 bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 text-white shadow-sm shadow-crimson-500/20 dark:shadow-[0_0_20px_rgba(225,29,72,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950"
+            class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs xl:text-sm font-semibold whitespace-nowrap shrink-0 transition-all duration-200 bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 text-white shadow-sm shadow-crimson-500/20 dark:shadow-[0_0_20px_rgba(225,29,72,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950"
           >
             <LayoutGrid v-if="user" class="w-4 h-4" />
             <Plus v-else class="w-4 h-4" />
@@ -92,7 +96,7 @@ watch(() => route.path, () => {
             type="button"
             @click="mobileMenuOpen = !mobileMenuOpen"
             :aria-label="mobileMenuOpen ? 'Tutup menu' : 'Buka menu'"
-            class="md:hidden w-10 h-10 rounded-full grid place-items-center bg-slate-100/90 dark:bg-slate-950/60 border border-slate-200/80 dark:border-purple-900/40 text-slate-700 dark:text-slate-200"
+            class="lg:hidden w-9 h-9 rounded-full grid place-items-center bg-slate-100/90 dark:bg-slate-950/60 border border-slate-200/80 dark:border-purple-900/40 text-slate-700 dark:text-slate-200 shrink-0"
           >
             <X v-if="mobileMenuOpen" class="w-5 h-5" />
             <Menu v-else class="w-5 h-5" />
@@ -100,11 +104,14 @@ watch(() => route.path, () => {
         </div>
       </div>
 
-      <!-- Mobile Dropdown Drawer -->
+      <!-- Mobile / Tablet Dropdown Drawer -->
       <div
         v-if="mobileMenuOpen"
-        class="md:hidden border-t border-slate-200/80 dark:border-purple-900/40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl px-4 py-4 space-y-2"
+        class="lg:hidden border-t border-slate-200/80 dark:border-purple-900/40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl px-4 py-4 space-y-3"
       >
+        <div class="md:hidden">
+          <NavSmartSearch full-width @navigate="mobileMenuOpen = false" />
+        </div>
         <nav class="flex flex-col gap-1">
           <NuxtLink
             v-for="item in navItems"
@@ -120,7 +127,7 @@ watch(() => route.path, () => {
         </nav>
         <NuxtLink
           to="/admin"
-          class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-sm font-semibold bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 text-white transition-colors"
+          class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-sm font-semibold bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 text-white transition-colors sm:hidden"
         >
           <LayoutGrid v-if="user" class="w-4 h-4" />
           <Plus v-else class="w-4 h-4" />
