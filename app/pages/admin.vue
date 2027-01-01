@@ -12,6 +12,8 @@ import {
   Layers,
   Image as ImageIcon,
   X,
+  PlayCircle,
+  Share2,
 } from 'lucide-vue-next'
 
 useHead({
@@ -21,7 +23,7 @@ useHead({
 const supabase = useSupabase()
 const user = useAuthUser()
 
-// Navigation Tabs
+// Navigation Tabs ('games' | 'accounts' | 'tutorials' | 'socials')
 const activeTab = ref('games')
 
 // Auth state
@@ -30,10 +32,12 @@ const password = ref('')
 const authError = ref('')
 const isLoggingIn = ref(false)
 
-// Feedback state
+// Feedback & Delete Confirmation States
 const feedback = ref({ type: '', message: '' })
 const pendingDeleteAccountId = ref(null)
 const pendingDeleteGameId = ref(null)
+const pendingDeleteTutorialId = ref(null)
+const pendingDeleteSocialId = ref(null)
 
 const showFeedback = (type, message) => {
   feedback.value = { type, message }
@@ -44,20 +48,26 @@ const showFeedback = (type, message) => {
   }, 4500)
 }
 
-// Fetch games & accounts dynamically
+// Fetch games, accounts, tutorials, & socials dynamically
 const { data: adminData, refresh } = await useAsyncData('admin-dashboard-data', async () => {
-  const [gamesRes, accountsRes] = await Promise.all([
+  const [gamesRes, accountsRes, tutorialsRes, socialsRes] = await Promise.all([
     supabase.from('games').select('*').order('created_at', { ascending: false }),
     supabase.from('accounts').select('*').order('created_at', { ascending: false }),
+    supabase.from('tutorials').select('*').order('created_at', { ascending: false }),
+    supabase.from('socials').select('*').order('created_at', { ascending: true }),
   ])
   return {
     games: gamesRes.data || [],
     accounts: accountsRes.data || [],
+    tutorials: tutorialsRes.data || [],
+    socials: socialsRes.data || [],
   }
 })
 
 const games = computed(() => adminData.value?.games || [])
 const accounts = computed(() => adminData.value?.accounts || [])
+const tutorials = computed(() => adminData.value?.tutorials || [])
+const socials = computed(() => adminData.value?.socials || [])
 
 const getAccountCountForGame = (gameName) =>
   accounts.value.filter(a => a.game === gameName).length
@@ -298,6 +308,97 @@ const confirmDeleteAccount = async (id) => {
   await refresh()
 }
 
+// === TAB 3: VIDEO TUTORIAL AMANIN AKUN ===
+const loadingTutorial = ref(false)
+const tutorialForm = reactive({
+  title: '',
+  game_category: 'Umum / Semua Game',
+  video_url: '',
+  description: '',
+})
+
+const handleAddTutorial = async () => {
+  if (!tutorialForm.title.trim() || !tutorialForm.video_url.trim()) {
+    showFeedback('error', 'Judul panduan dan link video wajib diisi.')
+    return
+  }
+  loadingTutorial.value = true
+  const { error } = await supabase.from('tutorials').insert({
+    title: tutorialForm.title.trim(),
+    game_category: tutorialForm.game_category.trim(),
+    video_url: tutorialForm.video_url.trim(),
+    description: tutorialForm.description.trim(),
+  })
+  if (error) {
+    showFeedback('error', `Gagal menambah video: ${error.message}`)
+  } else {
+    showFeedback('success', 'Video tutorial berhasil ditambahkan!')
+    Object.assign(tutorialForm, {
+      title: '',
+      game_category: 'Umum / Semua Game',
+      video_url: '',
+      description: '',
+    })
+    await refresh()
+  }
+  loadingTutorial.value = false
+}
+
+const confirmDeleteTutorial = async (id) => {
+  const { error } = await supabase.from('tutorials').delete().eq('id', id)
+  pendingDeleteTutorialId.value = null
+  if (error) {
+    showFeedback('error', 'Gagal menghapus video tutorial.')
+    return
+  }
+  showFeedback('success', 'Video tutorial berhasil dihapus.')
+  await refresh()
+}
+
+// === TAB 4: SOSMED OWNER ===
+const loadingSocial = ref(false)
+const socialForm = reactive({
+  platform: 'TikTok',
+  username: '',
+  profile_url: '',
+})
+
+const handleAddSocial = async () => {
+  if (!socialForm.username.trim() || !socialForm.profile_url.trim()) {
+    showFeedback('error', 'Username dan link profil wajib diisi.')
+    return
+  }
+  loadingSocial.value = true
+  const { error } = await supabase.from('socials').insert({
+    platform: socialForm.platform,
+    username: socialForm.username.trim(),
+    profile_url: socialForm.profile_url.trim(),
+  })
+  if (error) {
+    showFeedback('error', `Gagal menambah sosmed: ${error.message}`)
+  } else {
+    showFeedback('success', 'Sosmed owner berhasil ditambahkan!')
+    Object.assign(socialForm, {
+      platform: 'TikTok',
+      username: '',
+      profile_url: '',
+    })
+    await refresh()
+  }
+  loadingSocial.value = false
+}
+
+const confirmDeleteSocial = async (id) => {
+  const { error } = await supabase.from('socials').delete().eq('id', id)
+  pendingDeleteSocialId.value = null
+  if (error) {
+    showFeedback('error', 'Gagal menghapus sosmed.')
+    return
+  }
+  showFeedback('success', 'Sosmed owner berhasil dihapus.')
+  await refresh()
+}
+
 onBeforeUnmount(() => {
   if (gameIconPreview.value) URL.revokeObjectURL(gameIconPreview.value)
   if (accountPreviewUrl.value) URL.revokeObjectURL(accountPreviewUrl.value)
@@ -342,7 +443,7 @@ const inputClasses =
             Login Admin ZEN POIN
           </h1>
           <p class="text-sm text-slate-600 dark:text-slate-400">
-            Masuk menggunakan akun Supabase Auth untuk mengelola daftar game dan stok katalog.
+            Masuk menggunakan akun Supabase Auth untuk mengelola daftar game, stok katalog, tutorial, dan sosmed.
           </p>
         </div>
 
@@ -407,7 +508,7 @@ const inputClasses =
           <p class="text-sm text-slate-600 dark:text-slate-400">
             Masuk sebagai {{ user.email }}
             <span aria-hidden="true"> · </span>
-            <span class="tabular-nums">{{ games.length }} game · {{ accounts.length }} akun</span>
+            <span class="tabular-nums">{{ games.length }} game · {{ accounts.length }} akun · {{ tutorials.length }} tutorial</span>
           </p>
         </div>
 
@@ -421,8 +522,8 @@ const inputClasses =
         </button>
       </section>
 
-      <!-- Apple-style Segmented Tab Switcher -->
-      <div class="inline-flex items-center gap-1 p-1.5 rounded-full bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40">
+      <!-- Apple-style Segmented Tab Switcher (4 Tabs) -->
+      <div class="flex items-center gap-1 p-1.5 rounded-full bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 overflow-x-auto max-w-full">
         <button
           type="button"
           @click="activeTab = 'games'"
@@ -432,7 +533,7 @@ const inputClasses =
             : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'"
         >
           <Gamepad2 class="w-4 h-4" />
-          <span>Kelola Game Baru</span>
+          <span>Kelola Game</span>
         </button>
         <button
           type="button"
@@ -443,7 +544,29 @@ const inputClasses =
             : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'"
         >
           <Layers class="w-4 h-4" />
-          <span>Kelola Stok Akun</span>
+          <span>Stok Akun</span>
+        </button>
+        <button
+          type="button"
+          @click="activeTab = 'tutorials'"
+          class="inline-flex items-center gap-2 px-5 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition-all duration-200"
+          :class="activeTab === 'tutorials'
+            ? 'bg-crimson-600 text-white shadow-sm shadow-crimson-500/25'
+            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'"
+        >
+          <PlayCircle class="w-4 h-4" />
+          <span>Video Tutorial</span>
+        </button>
+        <button
+          type="button"
+          @click="activeTab = 'socials'"
+          class="inline-flex items-center gap-2 px-5 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition-all duration-200"
+          :class="activeTab === 'socials'
+            ? 'bg-crimson-600 text-white shadow-sm shadow-crimson-500/25'
+            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'"
+        >
+          <Share2 class="w-4 h-4" />
+          <span>Sosmed Owner</span>
         </button>
       </div>
 
@@ -602,7 +725,7 @@ const inputClasses =
       </div>
 
       <!-- TAB 2: KELOLA STOK AKUN -->
-      <div v-else class="space-y-8">
+      <div v-else-if="activeTab === 'accounts'" class="space-y-8">
         <form
           @submit.prevent="handleAddAccount"
           class="p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none space-y-6"
@@ -613,7 +736,6 @@ const inputClasses =
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <!-- Dynamic Game Dropdown pulling directly from `games` table -->
             <div class="space-y-1.5">
               <label for="acc-game" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Pilih Game (otomatis dari tabel games)
@@ -687,141 +809,323 @@ const inputClasses =
           </div>
 
           <div class="flex flex-wrap gap-6 pt-1">
-            <label class="inline-flex items-center gap-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
-              <input v-model="accountForm.is_best" type="checkbox" class="w-4 h-4 rounded accent-crimson-600" />
-              <span>Tampilkan di Akun Pilihan Terbaik</span>
-            </label>
-            <label class="inline-flex items-center gap-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
-              <input v-model="accountForm.is_promo" type="checkbox" class="w-4 h-4 rounded accent-crimson-600" />
-              <span>Aktifkan Harga Promo</span>
-            </label>
-          </div>
-
-          <div
-            v-if="accountForm.is_promo"
-            class="grid grid-cols-1 md:grid-cols-2 gap-5 p-5 rounded-2xl bg-crimson-50/70 dark:bg-purple-950/30 border border-crimson-200/80 dark:border-crimson-900/40"
-          >
-            <div class="space-y-1.5">
-              <label for="acc-promo-price" class="inline-flex items-center gap-1.5 text-xs font-semibold text-crimson-700 dark:text-crimson-300">
-                <Tag class="w-3.5 h-3.5" />
-                <span>Harga Promo (IDR)</span>
+              <label class="inline-flex items-center gap-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
+                <input v-model="accountForm.is_promo" type="checkbox" class="w-4 h-4 rounded accent-crimson-600" />
+                <span>Aktifkan Harga Promo</span>
               </label>
-              <input id="acc-promo-price" v-model="accountForm.promo_price" type="number" min="0" required placeholder="350000" :class="inputClasses" />
             </div>
-            <div class="space-y-1.5">
-              <label for="acc-promo-label" class="block text-xs font-semibold text-crimson-700 dark:text-crimson-300">Label Promo</label>
-              <input id="acc-promo-label" v-model="accountForm.promo_label" placeholder="Contoh: Diskon Akhir Tahun" :class="inputClasses" />
-            </div>
-          </div>
 
-          <div class="space-y-1.5">
-            <label for="acc-desc" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Spesifikasi Lengkap</label>
-            <textarea
-              id="acc-desc"
-              v-model="accountForm.description"
-              rows="3"
-              required
-              placeholder="Tuliskan jumlah skin, rank, status email, dan detail penting lainnya..."
-              :class="inputClasses"
-            />
-          </div>
-
-          <button
-            type="submit"
-            :disabled="loadingAccount"
-            class="w-full sm:w-auto px-8 py-3 rounded-full text-sm font-semibold text-white bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 shadow-sm shadow-crimson-500/20 dark:shadow-[0_0_20px_rgba(225,29,72,0.35)] transition-all duration-200 disabled:opacity-50"
-          >
-            {{ loadingAccount ? 'Mengunggah & Menyimpan...' : 'Simpan & Publikasikan' }}
-          </button>
-        </form>
-
-        <!-- Account Management List -->
-        <section class="p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none space-y-5">
-          <div class="flex items-center justify-between gap-4">
-            <h2 class="text-lg font-bold text-slate-900 dark:text-slate-50">
-              Kelola Daftar Akun
-            </h2>
-            <span class="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
-              {{ accounts.length }} unit tercatat
-            </span>
-          </div>
-
-          <div class="divide-y divide-slate-200/80 dark:divide-purple-900/30">
             <div
-              v-for="item in accounts"
-              :key="item.id"
-              class="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              v-if="accountForm.is_promo"
+              class="grid grid-cols-1 md:grid-cols-2 gap-5 p-5 rounded-2xl bg-crimson-50/70 dark:bg-purple-950/30 border border-crimson-200/80 dark:border-crimson-900/40"
             >
-              <div class="flex items-center gap-4 min-w-0">
-                <div class="w-20 aspect-video rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-950 shrink-0 grid place-items-center">
-                  <img
-                    v-if="item.cover_image"
-                    :src="item.cover_image"
-                    :alt="item.title"
-                    loading="lazy"
-                    decoding="async"
-                    class="w-full h-full object-cover"
-                  />
-                  <ImageIcon v-else class="w-4 h-4 text-slate-400" />
-                </div>
-                <div class="min-w-0 space-y-0.5">
-                  <p class="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
-                    {{ item.code }} · {{ item.game }}
-                  </p>
-                  <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50 truncate">
-                    {{ item.title }}
-                  </h3>
-                  <p class="text-xs text-slate-600 dark:text-slate-400 tabular-nums">
-                    {{ formatRupiah(item.is_promo && item.promo_price ? item.promo_price : item.price) }}
-                    <span aria-hidden="true" class="mx-1">·</span>
-                    <span :class="item.status === 'sold' ? 'text-slate-500 dark:text-slate-400 font-medium' : 'text-crimson-600 dark:text-crimson-400 font-medium'">
-                      {{ item.status === 'sold' ? `Terjual (${item.sold_date || 'Selesai'})` : 'Tersedia' }}
-                    </span>
-                  </p>
-                </div>
+              <div class="space-y-1.5">
+                <label for="acc-promo-price" class="inline-flex items-center gap-1.5 text-xs font-semibold text-crimson-700 dark:text-crimson-300">
+                  <Tag class="w-3.5 h-3.5" />
+                  <span>Harga Promo (IDR)</span>
+                </label>
+                <input id="acc-promo-price" v-model="accountForm.promo_price" type="number" min="0" required placeholder="350000" :class="inputClasses" />
               </div>
-
-              <div class="flex items-center gap-2 shrink-0">
-                <button
-                  v-if="item.status === 'available'"
-                  type="button"
-                  @click="markAsSold(item.id)"
-                  class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-purple-100 dark:bg-purple-950/70 text-purple-900 dark:text-purple-200 border border-purple-200 dark:border-purple-800/50 hover:border-crimson-500/50 transition-colors"
-                >
-                  <CheckCircle2 class="w-3.5 h-3.5" />
-                  <span>Tandai Terjual</span>
-                </button>
-
-                <template v-if="pendingDeleteAccountId === item.id">
-                  <button
-                    type="button"
-                    @click="confirmDeleteAccount(item.id)"
-                    class="px-3.5 py-2 rounded-full text-xs font-semibold bg-crimson-600 text-white hover:bg-crimson-700 transition-colors"
-                  >
-                    Konfirmasi Hapus
-                  </button>
-                  <button
-                    type="button"
-                    @click="pendingDeleteAccountId = null"
-                    class="px-3 py-2 rounded-full text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
-                  >
-                    Batal
-                  </button>
-                </template>
-                <button
-                  v-else
-                  type="button"
-                  @click="pendingDeleteAccountId = item.id"
-                  class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold text-crimson-600 dark:text-crimson-400 bg-crimson-50 dark:bg-crimson-950/40 border border-crimson-200 dark:border-crimson-800/50 hover:bg-crimson-100 dark:hover:bg-crimson-950/70 transition-colors"
-                >
-                  <Trash2 class="w-3.5 h-3.5" />
-                  <span>Hapus</span>
-                </button>
+              <div class="space-y-1.5">
+                <label for="acc-promo-label" class="block text-xs font-semibold text-crimson-700 dark:text-crimson-300">Label Promo</label>
+                <input id="acc-promo-label" v-model="accountForm.promo_label" placeholder="Contoh: Flash Sale / Diskon Akhir Tahun" :class="inputClasses" />
               </div>
             </div>
-          </div>
-        </section>
+
+            <div class="space-y-1.5">
+              <label for="acc-desc" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Spesifikasi Lengkap</label>
+              <textarea
+                id="acc-desc"
+                v-model="accountForm.description"
+                rows="3"
+                required
+                placeholder="Tuliskan jumlah skin, rank, status email, dan detail penting lainnya..."
+                :class="inputClasses"
+              />
+            </div>
+
+            <button
+              type="submit"
+              :disabled="loadingAccount"
+              class="w-full sm:w-auto px-8 py-3 rounded-full text-sm font-semibold text-white bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 shadow-sm shadow-crimson-500/20 dark:shadow-[0_0_20px_rgba(225,29,72,0.35)] transition-all duration-200 disabled:opacity-50"
+            >
+              {{ loadingAccount ? 'Mengunggah & Menyimpan...' : 'Simpan & Publikasikan' }}
+            </button>
+          </form>
+
+          <!-- Daftar Stok Akun -->
+          <section class="p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none space-y-5">
+            <div class="flex items-center justify-between gap-4">
+              <h2 class="text-lg font-bold text-slate-900 dark:text-slate-50">Kelola Daftar Akun</h2>
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                {{ accounts.length }} unit tercatat
+              </span>
+            </div>
+
+            <div class="divide-y divide-slate-200/80 dark:divide-purple-900/30">
+              <div
+                v-for="item in accounts"
+                :key="item.id"
+                class="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              >
+                <div class="flex items-center gap-4 min-w-0">
+                  <div class="w-20 aspect-video rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-950 shrink-0 grid place-items-center">
+                    <img
+                      v-if="item.cover_image"
+                      :src="item.cover_image"
+                      :alt="item.title"
+                      loading="lazy"
+                      decoding="async"
+                      class="w-full h-full object-cover"
+                    />
+                    <ImageIcon v-else class="w-4 h-4 text-slate-400" />
+                  </div>
+                  <div class="min-w-0 space-y-0.5">
+                    <p class="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
+                      {{ item.code }} · {{ item.game }}
+                    </p>
+                    <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50 truncate">
+                      {{ item.title }}
+                    </h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 tabular-nums">
+                      {{ formatRupiah(item.is_promo && item.promo_price ? item.promo_price : item.price) }}
+                      <span aria-hidden="true" class="mx-1">·</span>
+                      <span :class="item.status === 'sold' ? 'text-slate-500 dark:text-slate-400 font-medium' : 'text-crimson-600 dark:text-crimson-400 font-medium'">
+                        {{ item.status === 'sold' ? `Terjual (${item.sold_date || 'Selesai'})` : 'Tersedia' }}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-2 shrink-0">
+                  <button
+                    v-if="item.status === 'available'"
+                    type="button"
+                    @click="markAsSold(item.id)"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-purple-100 dark:bg-purple-950/70 text-purple-900 dark:text-purple-200 border border-purple-200 dark:border-purple-800/50 hover:border-crimson-500/50 transition-colors"
+                  >
+                    <CheckCircle2 class="w-3.5 h-3.5" />
+                    <span>Tandai Terjual</span>
+                  </button>
+
+                  <template v-if="pendingDeleteAccountId === item.id">
+                    <button
+                      type="button"
+                      @click="confirmDeleteAccount(item.id)"
+                      class="px-3.5 py-2 rounded-full text-xs font-semibold bg-crimson-600 text-white hover:bg-crimson-700 transition-colors"
+                    >
+                      Konfirmasi Hapus
+                    </button>
+                    <button
+                      type="button"
+                      @click="pendingDeleteAccountId = null"
+                      class="px-3 py-2 rounded-full text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                    >
+                      Batal
+                    </button>
+                  </template>
+                  <button
+                    v-else
+                    type="button"
+                    @click="pendingDeleteAccountId = item.id"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold text-crimson-600 dark:text-crimson-400 bg-crimson-50 dark:bg-crimson-950/40 border border-crimson-200 dark:border-crimson-800/50 hover:bg-crimson-100 dark:hover:bg-crimson-950/70 transition-colors"
+                  >
+                    <Trash2 class="w-3.5 h-3.5" />
+                    <span>Hapus</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- TAB 3: VIDEO TUTORIAL AMANIN AKUN -->
+        <div v-else-if="activeTab === 'tutorials'" class="space-y-8">
+          <form
+            @submit.prevent="handleAddTutorial"
+            class="p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none space-y-6"
+          >
+            <div class="flex items-center gap-2.5 pb-4 border-b border-slate-200/80 dark:border-purple-900/30">
+              <PlayCircle class="w-5 h-5 text-crimson-600 dark:text-crimson-400" />
+              <h2 class="text-lg font-bold text-slate-900 dark:text-slate-50">Tambah Video Tutorial Amanin Akun</h2>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div class="space-y-1.5">
+                <label for="tut-title" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Judul Panduan</label>
+                <input id="tut-title" v-model="tutorialForm.title" required placeholder="Contoh: Cara Ganti Email Moonton Aman" :class="inputClasses" />
+              </div>
+              <div class="space-y-1.5">
+                <label for="tut-cat" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Kategori / Game</label>
+                <input id="tut-cat" v-model="tutorialForm.game_category" required placeholder="Mobile Legends / Umum" :class="inputClasses" />
+              </div>
+              <div class="space-y-1.5">
+                <label for="tut-url" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Link Video (YouTube / TikTok / MP4)</label>
+                <input id="tut-url" v-model="tutorialForm.video_url" type="url" required placeholder="https://youtu.be..." :class="inputClasses" />
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <label for="tut-desc" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Catatan Singkat (Opsional)</label>
+              <textarea id="tut-desc" v-model="tutorialForm.description" rows="2" placeholder="Langkah singkat yang perlu diperhatikan pembeli..." :class="inputClasses" />
+            </div>
+
+            <button
+              type="submit"
+              :disabled="loadingTutorial"
+              class="w-full sm:w-auto px-8 py-3 rounded-full text-sm font-semibold text-white bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 shadow-sm shadow-crimson-500/20 transition-all duration-200 disabled:opacity-50"
+            >
+              {{ loadingTutorial ? 'Menyimpan...' : 'Simpan Video Tutorial' }}
+            </button>
+          </form>
+
+          <section class="p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 space-y-5">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-bold text-slate-900 dark:text-slate-50">Daftar Video Tutorial</h2>
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                {{ tutorials.length }} video
+              </span>
+            </div>
+
+            <div class="divide-y divide-slate-200/80 dark:divide-purple-900/30">
+              <div
+                v-for="tut in tutorials"
+                :key="tut.id"
+                class="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              >
+                <div class="space-y-1 min-w-0">
+                  <span class="inline-block px-2.5 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-200 text-[11px] font-semibold">
+                    {{ tut.game_category }}
+                  </span>
+                  <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50 truncate">{{ tut.title }}</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 truncate">{{ tut.video_url }}</p>
+                </div>
+
+                <div class="flex items-center gap-2 shrink-0">
+                  <template v-if="pendingDeleteTutorialId === tut.id">
+                    <button
+                      type="button"
+                      @click="confirmDeleteTutorial(tut.id)"
+                      class="px-3.5 py-2 rounded-full text-xs font-semibold bg-crimson-600 text-white hover:bg-crimson-700"
+                    >
+                      Konfirmasi Hapus
+                    </button>
+                    <button
+                      type="button"
+                      @click="pendingDeleteTutorialId = null"
+                      class="px-3 py-2 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                    >
+                      Batal
+                    </button>
+                  </template>
+                  <button
+                    v-else
+                    type="button"
+                    @click="pendingDeleteTutorialId = tut.id"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold text-crimson-600 dark:text-crimson-400 bg-crimson-50 dark:bg-crimson-950/40 border border-crimson-200 dark:border-crimson-800/50 hover:bg-crimson-100 dark:hover:bg-crimson-950/70 transition-colors"
+                  >
+                    <Trash2 class="w-3.5 h-3.5" />
+                    <span>Hapus</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- TAB 4: SOSMED OWNER -->
+        <div v-else-if="activeTab === 'socials'" class="space-y-8">
+          <form
+            @submit.prevent="handleAddSocial"
+            class="p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none space-y-6"
+          >
+            <div class="flex items-center gap-2.5 pb-4 border-b border-slate-200/80 dark:border-purple-900/30">
+              <Share2 class="w-5 h-5 text-crimson-600 dark:text-crimson-400" />
+              <h2 class="text-lg font-bold text-slate-900 dark:text-slate-50">Tambah Sosmed Owner</h2>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div class="space-y-1.5">
+                <label for="soc-platform" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Platform</label>
+                <select id="soc-platform" v-model="socialForm.platform" :class="inputClasses">
+                  <option>TikTok</option>
+                  <option>YouTube</option>
+                  <option>Instagram</option>
+                  <option>Facebook</option>
+                </select>
+              </div>
+              <div class="space-y-1.5">
+                <label for="soc-usn" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Username (Yang Ditampilkan)</label>
+                <input id="soc-usn" v-model="socialForm.username" required placeholder="Contoh: @zenpoin.id" :class="inputClasses" />
+              </div>
+              <div class="space-y-1.5">
+                <label for="soc-url" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Link Profil Lengkap</label>
+                <input id="soc-url" v-model="socialForm.profile_url" type="url" required placeholder="https://tiktok.com" :class="inputClasses" />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              :disabled="loadingSocial"
+              class="w-full sm:w-auto px-8 py-3 rounded-full text-sm font-semibold text-white bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 shadow-sm shadow-crimson-500/20 transition-all duration-200 disabled:opacity-50"
+            >
+              {{ loadingSocial ? 'Menyimpan...' : 'Simpan Sosmed' }}
+            </button>
+          </form>
+
+          <section class="p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 space-y-5">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-bold text-slate-900 dark:text-slate-50">Daftar Sosmed Owner</h2>
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                {{ socials.length }} akun sosmed
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div
+                v-for="soc in socials"
+                :key="soc.id"
+                class="p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-950/60 border border-slate-200/80 dark:border-purple-900/40 flex items-center justify-between gap-3"
+              >
+                <div class="min-w-0 space-y-0.5">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-purple-700 dark:text-purple-400">
+                    {{ soc.platform }}
+                  </span>
+                  <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50 truncate">{{ soc.username }}</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 truncate">{{ soc.profile_url }}</p>
+                </div>
+
+                <div class="shrink-0">
+                  <div v-if="pendingDeleteSocialId === soc.id" class="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      @click="confirmDeleteSocial(soc.id)"
+                      class="px-2.5 py-1.5 rounded-full text-xs font-semibold bg-crimson-600 text-white hover:bg-crimson-700"
+                    >
+                      Hapus
+                    </button>
+                    <button
+                      type="button"
+                      @click="pendingDeleteSocialId = null"
+                      class="px-2.5 py-1.5 rounded-full text-xs font-medium bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+                    >
+                      Batal
+                    </button>
+                  </div>
+                  <button
+                    v-else
+                    type="button"
+                    @click="pendingDeleteSocialId = soc.id"
+                    :aria-label="`Hapus sosmed ${soc.platform}`"
+                    class="w-9 h-9 rounded-full grid place-items-center text-slate-500 hover:text-crimson-600 hover:bg-crimson-50 dark:hover:bg-crimson-950/50 transition-colors"
+                  >
+                    <Trash2 class="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
       </div>
     </div>
-  </div>
-</template>
+  </template>
