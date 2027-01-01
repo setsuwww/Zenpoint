@@ -15,7 +15,7 @@ export default defineNuxtConfig({
         { name: "viewport", content: "width=device-width, initial-scale=1" },
         {
           name: "description",
-          content: "Katalog akun game terverifikasi dengan kurasi bersih, harga transparan, dan transaksi aman via WhatsApp Admin serta QRIS.",
+          content: "Transaksi Aman & Terverifikasi Langsung via WhatsApp Admin. Katalog akun game terpercaya dengan harga transparan.",
         },
       ],
       link: [

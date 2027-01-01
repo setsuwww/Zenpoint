@@ -19,7 +19,8 @@ const navItems = [
   { label: 'Katalog', to: '/katalog' },
   { label: 'Promo', to: '/promo' },
   { label: 'Terjual', to: '/sold' },
-  { label: 'QRIS', to: '/kontak' },
+  { label: 'Amanin Akun', to: '/amanin-akun' },
+  { label: 'Sosmed', to: '/sosmed' },
 ]
 
 const isActive = (path) => {
@@ -84,7 +85,7 @@ watch(() => route.path, () => {
           >
             <LayoutGrid v-if="user" class="w-4 h-4" />
             <Plus v-else class="w-4 h-4" />
-            <span>{{ user ? 'Panel Admin' : 'Add Account' }}</span>
+            <span>{{ user ? 'Kelola Stok' : 'Add Account' }}</span>
           </NuxtLink>
 
           <button
@@ -123,7 +124,7 @@ watch(() => route.path, () => {
         >
           <LayoutGrid v-if="user" class="w-4 h-4" />
           <Plus v-else class="w-4 h-4" />
-          <span>{{ user ? 'Panel Admin' : 'Add Account' }}</span>
+          <span>{{ user ? 'Kelola Stok' : 'Add Account' }}</span>
         </NuxtLink>
       </div>
     </header>
@@ -136,16 +137,17 @@ watch(() => route.path, () => {
     <!-- Minimal Footer -->
     <footer class="border-t border-slate-200/80 dark:border-purple-900/40 bg-white/50 dark:bg-slate-950/60 backdrop-blur-xl">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-600 dark:text-slate-400">
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 text-center sm:text-left">
           <span class="font-bold tracking-tight text-slate-900 dark:text-slate-100">ZEN POIN</span>
           <span aria-hidden="true">·</span>
-          <span>Transaksi langsung via WhatsApp Admin dan QRIS resmi.</span>
+          <span>Transaksi Aman &amp; Terverifikasi Langsung via WhatsApp Admin.</span>
         </div>
-        <div class="flex items-center gap-5 text-xs font-medium">
+        <div class="flex flex-wrap items-center justify-center gap-5 text-xs font-medium">
           <NuxtLink to="/katalog" class="hover:text-crimson-600 dark:hover:text-crimson-400 transition-colors">Katalog</NuxtLink>
           <NuxtLink to="/promo" class="hover:text-crimson-600 dark:hover:text-crimson-400 transition-colors">Promo</NuxtLink>
           <NuxtLink to="/sold" class="hover:text-crimson-600 dark:hover:text-crimson-400 transition-colors">Terjual</NuxtLink>
-          <NuxtLink to="/kontak" class="hover:text-crimson-600 dark:hover:text-crimson-400 transition-colors">QRIS & Kontak</NuxtLink>
+          <NuxtLink to="/amanin-akun" class="hover:text-crimson-600 dark:hover:text-crimson-400 transition-colors">Amanin Akun</NuxtLink>
+          <NuxtLink to="/sosmed" class="hover:text-crimson-600 dark:hover:text-crimson-400 transition-colors">Sosmed</NuxtLink>
         </div>
       </div>
     </footer>

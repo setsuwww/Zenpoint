@@ -119,7 +119,7 @@ const waLink = computed(() => {
         class="absolute inset-0 bg-slate-950/65 backdrop-blur-[2px] flex flex-col items-center justify-center gap-1"
       >
         <span class="px-4 py-1.5 rounded-full bg-slate-900/90 border border-slate-700 text-slate-100 text-xs font-semibold tracking-wider uppercase">
-          Sold Out
+          SOLD OUT
         </span>
         <span v-if="account.sold_date" class="text-xs text-slate-300">
           {{ account.sold_date }}

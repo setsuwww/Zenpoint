@@ -14,6 +14,9 @@ import {
   X,
   PlayCircle,
   Share2,
+  Search,
+  BadgeCheck,
+  RotateCcw,
 } from 'lucide-vue-next'
 
 useHead({
@@ -279,6 +282,29 @@ const handleAddAccount = async () => {
   }
 }
 
+// Search & Status Filter on Stok Akun list
+const adminSearchQuery = ref('')
+const adminStatusFilter = ref('all')
+
+const availableCount = computed(() => accounts.value.filter(a => a.status === 'available').length)
+const soldCount = computed(() => accounts.value.filter(a => a.status === 'sold').length)
+
+const filteredAdminAccounts = computed(() => {
+  const q = adminSearchQuery.value.trim().toLowerCase()
+  return accounts.value.filter((item) => {
+    const matchStatus =
+      adminStatusFilter.value === 'all' ||
+      (adminStatusFilter.value === 'available' && item.status === 'available') ||
+      (adminStatusFilter.value === 'sold' && item.status === 'sold')
+    const matchSearch =
+      !q ||
+      String(item.title || '').toLowerCase().includes(q) ||
+      String(item.code || '').toLowerCase().includes(q) ||
+      String(item.game || '').toLowerCase().includes(q)
+    return matchStatus && matchSearch
+  })
+})
+
 const markAsSold = async (id) => {
   const today = new Date().toLocaleDateString('id-ID', {
     day: 'numeric',
@@ -293,7 +319,20 @@ const markAsSold = async (id) => {
     showFeedback('error', 'Gagal memperbarui status akun.')
     return
   }
-  showFeedback('success', 'Status akun diperbarui menjadi terjual.')
+  showFeedback('success', 'Akun berhasil ditandai SOLD OUT dan dipindahkan ke halaman Terjual.')
+  await refresh()
+}
+
+const relistAccount = async (id) => {
+  const { error } = await supabase
+    .from('accounts')
+    .update({ status: 'available', sold_date: null })
+    .eq('id', id)
+  if (error) {
+    showFeedback('error', 'Gagal mengembalikan akun ke stok tersedia.')
+    return
+  }
+  showFeedback('success', 'Akun dikembalikan ke stok Tersedia (Relist berhasil).')
   await refresh()
 }
 
@@ -854,22 +893,78 @@ const inputClasses =
           </form>
 
           <!-- Daftar Stok Akun -->
-          <section class="p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none space-y-5">
-            <div class="flex items-center justify-between gap-4">
-              <h2 class="text-lg font-bold text-slate-900 dark:text-slate-50">Kelola Daftar Akun</h2>
-              <span class="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
-                {{ accounts.length }} unit tercatat
-              </span>
+          <section class="p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="space-y-0.5">
+                <h2 class="text-lg font-bold text-slate-900 dark:text-slate-50">Kelola Daftar Akun</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                  Menampilkan {{ filteredAdminAccounts.length }} dari {{ accounts.length }} unit
+                </p>
+              </div>
+
+              <!-- Filter Status Cepat -->
+              <div class="inline-flex items-center gap-1 p-1 rounded-full bg-slate-100/90 dark:bg-slate-950/70 border border-slate-200/80 dark:border-purple-900/40 self-start sm:self-auto">
+                <button
+                  type="button"
+                  @click="adminStatusFilter = 'all'"
+                  class="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors tabular-nums"
+                  :class="adminStatusFilter === 'all'
+                    ? 'bg-white dark:bg-purple-950 text-slate-900 dark:text-slate-50 shadow-sm dark:shadow-none'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'"
+                >
+                  Semua ({{ accounts.length }})
+                </button>
+                <button
+                  type="button"
+                  @click="adminStatusFilter = 'available'"
+                  class="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors tabular-nums"
+                  :class="adminStatusFilter === 'available'
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'"
+                >
+                  Tersedia ({{ availableCount }})
+                </button>
+                <button
+                  type="button"
+                  @click="adminStatusFilter = 'sold'"
+                  class="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors tabular-nums"
+                  :class="adminStatusFilter === 'sold'
+                    ? 'bg-crimson-600 text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'"
+                >
+                  Sold Out ({{ soldCount }})
+                </button>
+              </div>
             </div>
 
-            <div class="divide-y divide-slate-200/80 dark:divide-purple-900/30">
+            <!-- Real-Time Search Bar (Judul Akun & Kode Stok) -->
+            <div class="relative">
+              <Search class="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                v-model="adminSearchQuery"
+                type="text"
+                placeholder="Cari judul akun atau kode stok (misal: ML-001, Collector)..."
+                class="w-full pl-11 pr-10 py-2.5 rounded-2xl text-sm bg-slate-50 dark:bg-slate-950/70 border border-slate-200/90 dark:border-purple-900/40 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-crimson-500/70 focus:ring-2 focus:ring-crimson-500/20 transition-colors"
+              />
+              <button
+                v-if="adminSearchQuery"
+                type="button"
+                @click="adminSearchQuery = ''"
+                aria-label="Hapus pencarian"
+                class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+              >
+                <X class="w-4 h-4" />
+              </button>
+            </div>
+
+            <div v-if="filteredAdminAccounts.length" class="divide-y divide-slate-200/80 dark:divide-purple-900/30">
               <div
-                v-for="item in accounts"
+                v-for="item in filteredAdminAccounts"
                 :key="item.id"
-                class="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                class="py-4 first:pt-0 last:pb-0 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
               >
                 <div class="flex items-center gap-4 min-w-0">
-                  <div class="w-20 aspect-video rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-950 shrink-0 grid place-items-center">
+                  <div class="relative w-24 aspect-video rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-950 shrink-0 grid place-items-center">
                     <img
                       v-if="item.cover_image"
                       :src="item.cover_image"
@@ -877,8 +972,15 @@ const inputClasses =
                       loading="lazy"
                       decoding="async"
                       class="w-full h-full object-cover"
+                      :class="item.status === 'sold' ? 'grayscale brightness-75' : ''"
                     />
                     <ImageIcon v-else class="w-4 h-4 text-slate-400" />
+                    <span
+                      v-if="item.status === 'sold'"
+                      class="absolute inset-0 bg-slate-950/60 grid place-items-center text-[10px] font-bold tracking-wider text-white uppercase"
+                    >
+                      SOLD OUT
+                    </span>
                   </div>
                   <div class="min-w-0 space-y-0.5">
                     <p class="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
@@ -890,22 +992,32 @@ const inputClasses =
                     <p class="text-xs text-slate-600 dark:text-slate-400 tabular-nums">
                       {{ formatRupiah(item.is_promo && item.promo_price ? item.promo_price : item.price) }}
                       <span aria-hidden="true" class="mx-1">·</span>
-                      <span :class="item.status === 'sold' ? 'text-slate-500 dark:text-slate-400 font-medium' : 'text-crimson-600 dark:text-crimson-400 font-medium'">
-                        {{ item.status === 'sold' ? `Terjual (${item.sold_date || 'Selesai'})` : 'Tersedia' }}
+                      <span :class="item.status === 'sold' ? 'text-crimson-600 dark:text-crimson-400 font-semibold' : 'text-emerald-600 dark:text-emerald-400 font-semibold'">
+                        {{ item.status === 'sold' ? `SOLD OUT (${item.sold_date || 'Selesai'})` : 'Tersedia' }}
                       </span>
                     </p>
                   </div>
                 </div>
 
-                <div class="flex items-center gap-2 shrink-0">
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     v-if="item.status === 'available'"
                     type="button"
                     @click="markAsSold(item.id)"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-purple-100 dark:bg-purple-950/70 text-purple-900 dark:text-purple-200 border border-purple-200 dark:border-purple-800/50 hover:border-crimson-500/50 transition-colors"
+                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white shadow-sm transition-colors"
                   >
-                    <CheckCircle2 class="w-3.5 h-3.5" />
-                    <span>Tandai Terjual</span>
+                    <BadgeCheck class="w-4 h-4" />
+                    <span>Mark as Sold Out</span>
+                  </button>
+
+                  <button
+                    v-else
+                    type="button"
+                    @click="relistAccount(item.id)"
+                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-purple-100 dark:bg-purple-950/80 text-purple-900 dark:text-purple-200 border border-purple-200 dark:border-purple-800/60 hover:border-crimson-500/50 transition-colors"
+                  >
+                    <RotateCcw class="w-3.5 h-3.5" />
+                    <span>Relist</span>
                   </button>
 
                   <template v-if="pendingDeleteAccountId === item.id">
@@ -935,6 +1047,23 @@ const inputClasses =
                   </button>
                 </div>
               </div>
+            </div>
+
+            <div
+              v-else
+              class="py-10 text-center space-y-3"
+            >
+              <p class="text-sm text-slate-600 dark:text-slate-400">
+                Tidak ada akun yang sesuai dengan pencarian atau filter status saat ini.
+              </p>
+              <button
+                type="button"
+                @click="adminSearchQuery = ''; adminStatusFilter = 'all'"
+                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-slate-100 dark:bg-purple-950/70 text-slate-800 dark:text-slate-100 border border-slate-200/80 dark:border-purple-900/50 hover:border-crimson-500/50 transition-colors"
+              >
+                <RotateCcw class="w-3.5 h-3.5" />
+                <span>Reset Filter</span>
+              </button>
             </div>
           </section>
         </div>

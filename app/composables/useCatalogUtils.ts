@@ -1,5 +1,5 @@
-export const ADMIN_WA = '6281234567890'
-export const ADMIN_WA_DISPLAY = '+62 812-3456-7890'
+export const ADMIN_WA = '6281401779390'
+export const ADMIN_WA_DISPLAY = '081401779390'
 
 export const GENRE_OPTIONS = [
   'MOBA',
