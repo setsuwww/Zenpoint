@@ -1,15 +1,3 @@
-export const ADMIN_WA = '6281401779390'
-export const ADMIN_WA_DISPLAY = '081401779390'
-
-export const GENRE_OPTIONS = [
-  'MOBA',
-  'FPS',
-  'Battle Royale',
-  'RPG',
-  'Strategi',
-  'Sandbox',
-] as const
-
 export const formatRupiah = (amount: number | string | null | undefined) => {
   const numeric = Number(amount || 0)
   return new Intl.NumberFormat('id-ID', {
@@ -38,8 +26,4 @@ export const getEffectivePrice = (account: {
 export const calcDiscountPercent = (price: number, promoPrice: number | null | undefined) => {
   if (!price || !promoPrice || promoPrice >= price) return 0
   return Math.round(((price - promoPrice) / price) * 100)
-}
-
-export const buildWhatsAppUrl = (message: string) => {
-  return `https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(message)}`
 }

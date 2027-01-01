@@ -1,7 +1,7 @@
 <script setup>
 import { ShieldAlert, PlayCircle, ExternalLink } from 'lucide-vue-next'
 
-useHead({ title: 'Cara Amanin Akun — ZEN POIN' })
+useHead({ title: 'Cara Amanin Akun — ZENPOIN' })
 
 const supabase = useSupabase()
 
@@ -36,7 +36,7 @@ const getEmbedUrl = (url) => {
         Cara Mengamankan Akun
       </h1>
       <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-        Ikuti panduan video resmi dari Admin Zen Poin setelah serah terima akun untuk mengganti email, kata sandi, dan mengaktifkan verifikasi dua langkah.
+        Ikuti panduan video resmi dari Admin Zenpoin setelah serah terima akun untuk mengganti email, kata sandi, dan mengaktifkan verifikasi dua langkah.
       </p>
     </section>
 

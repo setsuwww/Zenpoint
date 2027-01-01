@@ -5,7 +5,6 @@ import gamesData from '~/data/games.json'
 export interface GameRow {
   id: string
   name: string
-  genre: string
   icon_url: string
   created_at: string
 }
@@ -45,7 +44,6 @@ const seedGames = (): GameRow[] =>
   (gamesData as Array<Record<string, any>>).map(item => ({
     id: item.id,
     name: item.name,
-    genre: item.genre,
     icon_url: item.icon_url,
     created_at: item.created_at || new Date().toISOString(),
   }))
@@ -156,7 +154,6 @@ const createMockSupabase = () => {
             const next: GameRow = {
               id: payload.id || `game-${Date.now()}`,
               name: String(payload.name || '').trim(),
-              genre: String(payload.genre || 'Lainnya').trim(),
               icon_url: String(payload.icon_url || ''),
               created_at: new Date().toISOString(),
             }

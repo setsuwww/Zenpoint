@@ -2,17 +2,25 @@
 import { Tag, RotateCcw, SearchX } from 'lucide-vue-next'
 
 useHead({
-  title: 'Etalase Promo — ZEN POIN',
+  title: 'Etalase Promo — ZENPOIN',
 })
 
+const route = useRoute()
+const router = useRouter()
 const supabase = useSupabase()
 
-const searchQuery = ref('')
-const selectedGame = ref('all')
-const selectedGenre = ref('all')
+const selectedGame = ref(route.query.game ? String(route.query.game) : 'all')
 const sortBy = ref('newest')
 
-const { data: promoData } = await useAsyncData('promo-data', async () => {
+watch(
+  () => route.query.game,
+  (newGame) => {
+    selectedGame.value = newGame ? String(newGame) : 'all'
+  },
+  { immediate: true }
+)
+
+const { data: promoData, refresh } = await useAsyncData('promo-data', async () => {
   const [gamesRes, accountsRes] = await Promise.all([
     supabase.from('games').select('*').order('created_at', { ascending: true }),
     supabase.from('accounts').select('*').eq('status', 'available').order('created_at', { ascending: false }),
@@ -23,18 +31,14 @@ const { data: promoData } = await useAsyncData('promo-data', async () => {
   }
 })
 
+onMounted(() => {
+  refresh()
+})
+
 const games = computed(() => promoData.value?.games || [])
 const promoAccounts = computed(() =>
   (promoData.value?.accounts || []).filter(a => a.is_promo)
 )
-
-const genreMap = computed(() => {
-  const map = {}
-  games.value.forEach((g) => {
-    map[g.name] = g.genre
-  })
-  return map
-})
 
 const countsByGame = computed(() => {
   const counts = {}
@@ -51,21 +55,22 @@ const maxDiscount = computed(() => {
   }, 0)
 })
 
-const filteredAccounts = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase()
+const updateGameQuery = (game) => {
+  const nextGame = !game || game === 'all' ? 'all' : game
+  selectedGame.value = nextGame
+  const nextQuery = { ...route.query }
+  if (nextGame === 'all') {
+    delete nextQuery.game
+  } else {
+    nextQuery.game = nextGame
+  }
+  router.replace({ query: nextQuery })
+}
 
-  const list = promoAccounts.value.filter((item) => {
-    const itemGenre = genreMap.value[item.game] || ''
-    const matchGame = selectedGame.value === 'all' || item.game === selectedGame.value
-    const matchGenre = selectedGenre.value === 'all' || itemGenre === selectedGenre.value
-    const matchSearch =
-      !q ||
-      item.title.toLowerCase().includes(q) ||
-      item.description.toLowerCase().includes(q) ||
-      item.code.toLowerCase().includes(q) ||
-      item.game.toLowerCase().includes(q)
-    return matchGame && matchGenre && matchSearch
-  })
+const filteredAccounts = computed(() => {
+  const list = promoAccounts.value.filter(
+    item => selectedGame.value === 'all' || item.game === selectedGame.value
+  )
 
   if (sortBy.value === 'price-asc') {
     return [...list].sort((a, b) => getEffectivePrice(a) - getEffectivePrice(b))
@@ -77,10 +82,9 @@ const filteredAccounts = computed(() => {
 })
 
 const resetFilters = () => {
-  searchQuery.value = ''
   selectedGame.value = 'all'
-  selectedGenre.value = 'all'
   sortBy.value = 'newest'
+  router.replace({ query: {} })
 }
 </script>
 
@@ -97,7 +101,7 @@ const resetFilters = () => {
           Etalase Akun Promo
         </h1>
         <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400">
-          Temukan diskon terbaik dengan pencarian instan, filter ikon game, dan pengurutan harga termurah.
+          Temukan diskon terbaik dengan filter game dinamis dan pengurutan harga termurah di ZENPOIN.
         </p>
       </div>
 
@@ -113,15 +117,14 @@ const resetFilters = () => {
       </div>
     </section>
 
-    <!-- Smart Filter Bar -->
+    <!-- Clean Filter Controls (No Search Bar, No Genre) -->
     <CatalogControls
       :games="games"
       :counts-by-game="countsByGame"
       :total-count="promoAccounts.length"
       :filtered-count="filteredAccounts.length"
-      v-model:search="searchQuery"
-      v-model:selected-game="selectedGame"
-      v-model:selected-genre="selectedGenre"
+      :selected-game="selectedGame"
+      @update:selected-game="updateGameQuery"
       v-model:sort-by="sortBy"
       @reset="resetFilters"
     />
@@ -132,11 +135,10 @@ const resetFilters = () => {
         v-for="item in filteredAccounts"
         :key="item.id"
         :account="item"
-        :genre="genreMap[item.game] || ''"
       />
     </section>
 
-    <!-- Smart Empty State -->
+    <!-- Empty State -->
     <section
       v-else
       class="p-12 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 text-center space-y-5"
@@ -149,7 +151,7 @@ const resetFilters = () => {
           Promo tidak ditemukan
         </h2>
         <p class="text-sm text-slate-600 dark:text-slate-400">
-          Belum ada akun promo yang cocok dengan kombinasi pencarian Anda. Coba reset filter atau cek katalog reguler.
+          Belum ada akun promo untuk game yang dipilih. Coba reset filter atau cek Marketplace reguler.
         </p>
       </div>
       <div class="flex flex-wrap items-center justify-center gap-3">
@@ -162,10 +164,10 @@ const resetFilters = () => {
           <span>Reset Filter</span>
         </button>
         <NuxtLink
-          to="/katalog"
+          to="/marketplace"
           class="px-5 py-2.5 rounded-full text-sm font-semibold bg-slate-100 dark:bg-purple-950/70 text-slate-800 dark:text-slate-100 border border-slate-200/80 dark:border-purple-900/50 hover:border-crimson-500/50 transition-colors"
         >
-          Lihat Katalog Reguler
+          Lihat Marketplace Reguler
         </NuxtLink>
       </div>
     </section>

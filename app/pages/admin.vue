@@ -19,10 +19,12 @@ import {
   RotateCcw,
   Zap,
   Clock,
+  Eye,
+  EyeOff,
 } from 'lucide-vue-next'
 
 useHead({
-  title: 'Admin Dashboard — ZEN POIN',
+  title: 'Admin Dashboard — ZENPOIN',
 })
 
 const supabase = useSupabase()
@@ -42,6 +44,7 @@ const activeTab = ref('games')
 // Auth state
 const email = ref('')
 const password = ref('')
+const showPassword = ref(false)
 const authError = ref('')
 const isLoggingIn = ref(false)
 
@@ -112,7 +115,6 @@ const gameIconPreview = ref('')
 
 const gameForm = reactive({
   name: '',
-  genre: GENRE_OPTIONS[0],
 })
 
 const handleGameIconChange = (event) => {
@@ -158,14 +160,12 @@ const handleAddGame = async () => {
 
     const { error: insertError } = await supabase.from('games').insert({
       name: trimmedName,
-      genre: gameForm.genre,
       icon_url: publicUrlData.publicUrl,
     })
     if (insertError) throw insertError
 
     showFeedback('success', `Game "${trimmedName}" berhasil ditambahkan dan langsung tersedia di dropdown stok & filter.`)
     gameForm.name = ''
-    gameForm.genre = GENRE_OPTIONS[0]
     clearGameIcon()
     await refresh()
     if (!accountForm.game) {
@@ -582,10 +582,10 @@ const inputClasses =
             <Lock class="w-5 h-5" />
           </div>
           <h1 class="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50">
-            Login Admin ZEN POIN
+            Login Admin ZENPOIN
           </h1>
           <p class="text-sm text-slate-600 dark:text-slate-400">
-            Masuk menggunakan akun Supabase Auth untuk mengelola daftar game, stok katalog, tutorial, dan sosmed.
+            Masuk menggunakan akun Supabase Auth untuk mengelola daftar game, stok Marketplace, tutorial, dan sosmed.
           </p>
         </div>
 
@@ -609,15 +609,27 @@ const inputClasses =
             <label for="admin-password" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
               Kata Sandi
             </label>
-            <input
-              id="admin-password"
-              v-model="password"
-              type="password"
-              required
-              autocomplete="current-password"
-              placeholder="Masukkan kata sandi"
-              :class="inputClasses"
-            />
+            <div class="relative">
+              <input
+                id="admin-password"
+                v-model="password"
+                :type="showPassword ? 'text' : 'password'"
+                required
+                autocomplete="current-password"
+                placeholder="Masukkan kata sandi"
+                :class="[inputClasses, 'pr-11']"
+              />
+              <button
+                type="button"
+                @click="showPassword = !showPassword"
+                :aria-label="showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'"
+                :aria-pressed="showPassword"
+                class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-crimson-600 dark:hover:text-crimson-400 transition-colors focus-visible:outline-none focus-visible:text-crimson-600 dark:focus-visible:text-crimson-400"
+              >
+                <EyeOff v-if="showPassword" class="w-4 h-4" />
+                <Eye v-else class="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
           <p
@@ -645,7 +657,7 @@ const inputClasses =
       <section class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none">
         <div class="space-y-1">
           <h1 class="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50">
-            Dashboard Admin ZEN POIN
+            Dashboard Admin ZENPOIN
           </h1>
           <p class="text-sm text-slate-600 dark:text-slate-400">
             Masuk sebagai {{ user.email }}
@@ -734,7 +746,7 @@ const inputClasses =
             <h2 class="text-lg font-bold text-slate-900 dark:text-slate-50">Tambah Game Dinamis</h2>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div class="space-y-1.5">
               <label for="game-name" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Nama Game
@@ -743,20 +755,9 @@ const inputClasses =
                 id="game-name"
                 v-model="gameForm.name"
                 required
-                placeholder="Contoh: Genshin Impact"
+                placeholder="Contoh: Point Blank"
                 :class="inputClasses"
               />
-            </div>
-
-            <div class="space-y-1.5">
-              <label for="game-genre" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Genre / Kategori
-              </label>
-              <select id="game-genre" v-model="gameForm.genre" :class="inputClasses">
-                <option v-for="genre in GENRE_OPTIONS" :key="genre" :value="genre">
-                  {{ genre }}
-                </option>
-              </select>
             </div>
 
             <div class="space-y-1.5">
@@ -838,9 +839,7 @@ const inputClasses =
                     {{ game.name }}
                   </h3>
                   <p class="text-xs text-slate-600 dark:text-slate-400 tabular-nums">
-                    {{ game.genre }}
-                    <span aria-hidden="true"> · </span>
-                    {{ getAccountCountForGame(game.name) }} akun
+                    {{ getAccountCountForGame(game.name) }} akun tersedia
                   </p>
                 </div>
               </div>
@@ -896,7 +895,7 @@ const inputClasses =
               <select id="acc-game" v-model="accountForm.game" required :class="inputClasses">
                 <option v-if="!games.length" value="" disabled>Belum ada game terdaftar</option>
                 <option v-for="game in games" :key="game.id" :value="game.name">
-                  {{ game.name }} ({{ game.genre }})
+                  {{ game.name }}
                 </option>
               </select>
             </div>
@@ -1014,7 +1013,7 @@ const inputClasses =
               </div>
               <div class="flex items-end pb-1">
                 <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  Harga ini akan otomatis diprioritaskan di halaman Beranda, Katalog, dan Flash Sale selama event berlangsung.
+                  Harga ini akan otomatis diprioritaskan di halaman Beranda, Marketplace, dan Flash Sale selama event berlangsung.
                 </p>
               </div>
             </div>

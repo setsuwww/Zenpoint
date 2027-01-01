@@ -7,10 +7,10 @@ import {
   Gamepad2,
 } from 'lucide-vue-next'
 
-const props = defineProps({
+defineProps({
   placeholder: {
     type: String,
-    default: 'Cari game atau akun...',
+    default: 'Pilih atau cari game...',
   },
   fullWidth: {
     type: Boolean,
@@ -26,7 +26,7 @@ const route = useRoute()
 const containerRef = ref(null)
 const inputRef = ref(null)
 const isOpen = ref(false)
-const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
+const query = ref('')
 
 const { data: searchData, refresh } = await useAsyncData('navbar-smart-search', async () => {
   const [gamesRes, accountsRes] = await Promise.all([
@@ -53,10 +53,8 @@ const countsByGame = computed(() => {
 const filteredGames = computed(() => {
   const q = query.value.trim().toLowerCase()
   if (!q) return games.value
-  return games.value.filter(
-    g =>
-      String(g.name || '').toLowerCase().includes(q) ||
-      String(g.genre || '').toLowerCase().includes(q)
+  return games.value.filter(g =>
+    String(g.name || '').toLowerCase().includes(q)
   )
 })
 
@@ -75,7 +73,7 @@ const selectAllGames = async () => {
   query.value = ''
   closeDropdown()
   emit('navigate')
-  await navigateTo('/katalog')
+  await navigateTo('/marketplace')
 }
 
 const selectGame = async (gameName) => {
@@ -83,7 +81,7 @@ const selectGame = async (gameName) => {
   closeDropdown()
   emit('navigate')
   await navigateTo({
-    path: '/katalog',
+    path: '/marketplace',
     query: { game: gameName },
   })
 }
@@ -94,12 +92,15 @@ const submitKeywordSearch = async () => {
     await selectAllGames()
     return
   }
-  closeDropdown()
-  emit('navigate')
-  await navigateTo({
-    path: '/katalog',
-    query: { q: keyword },
-  })
+  const exact = games.value.find(
+    g => String(g.name || '').toLowerCase() === keyword.toLowerCase()
+  )
+  const target = exact || filteredGames.value[0]
+  if (target) {
+    await selectGame(target.name)
+    return
+  }
+  await selectAllGames()
 }
 
 const clearInput = () => {
@@ -122,13 +123,6 @@ const handleOutsidePointer = (e) => {
 }
 
 watch(
-  () => route.query.q,
-  (newQ) => {
-    query.value = typeof newQ === 'string' ? newQ : ''
-  }
-)
-
-watch(
   () => route.fullPath,
   () => {
     closeDropdown()
@@ -136,6 +130,7 @@ watch(
 )
 
 onMounted(() => {
+  refresh()
   document.addEventListener('pointerdown', handleOutsidePointer)
 })
 
@@ -156,7 +151,7 @@ onBeforeUnmount(() => {
         v-model="query"
         type="text"
         :placeholder="placeholder"
-        aria-label="Cari game atau akun"
+        aria-label="Pilih atau cari game"
         autocomplete="off"
         @focus="openDropdown"
         @keydown="handleKeydown"
@@ -211,7 +206,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <!-- Dynamic Game Discovery Grid (2 Columns on sm+) -->
+        <!-- Dynamic Game Discovery Grid (Tanpa Genre) -->
         <div class="p-3 space-y-2.5 max-h-72 overflow-y-auto">
           <p class="px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             {{ trimmedQuery ? 'Game yang cocok' : 'Pilih game cepat' }}
@@ -238,14 +233,9 @@ onBeforeUnmount(() => {
                 <p class="text-sm font-semibold text-slate-900 dark:text-slate-50 truncate group-hover:text-crimson-600 dark:group-hover:text-crimson-400 transition-colors">
                   {{ game.name }}
                 </p>
-                <div class="flex items-center gap-1.5 min-w-0">
-                  <span class="px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-950/90 text-purple-900 dark:text-purple-200 text-[10px] font-medium whitespace-nowrap">
-                    {{ game.genre }}
-                  </span>
-                  <span class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums truncate">
-                    {{ countsByGame[game.name] || 0 }} stok
-                  </span>
-                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums truncate">
+                  {{ countsByGame[game.name] || 0 }} akun tersedia
+                </p>
               </div>
             </button>
           </div>
@@ -259,21 +249,6 @@ onBeforeUnmount(() => {
               Tidak ada nama game yang cocok dengan "{{ trimmedQuery }}"
             </p>
           </div>
-        </div>
-
-        <!-- Real-Time Keyword Action Footer -->
-        <div
-          v-if="trimmedQuery"
-          class="p-2 border-t border-slate-200/70 dark:border-purple-900/40 bg-slate-50/80 dark:bg-slate-950/60"
-        >
-          <button
-            type="button"
-            @click="submitKeywordSearch"
-            class="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 text-white text-sm font-semibold transition-colors"
-          >
-            <span class="truncate">Cari akun dengan kata kunci "{{ trimmedQuery }}"</span>
-            <ArrowRight class="w-4 h-4 shrink-0" />
-          </button>
         </div>
       </div>
     </Transition>

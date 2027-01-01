@@ -15,7 +15,7 @@ import {
 } from 'lucide-vue-next'
 
 useHead({
-  title: 'ZEN POIN — Verified Gaming Account & Rekber Marketplace',
+  title: 'ZENPOIN — Verified Gaming Account & Rekber Marketplace',
 })
 
 const supabase = useSupabase()
@@ -28,7 +28,7 @@ const {
 } = useFlashSale()
 
 // === Dynamic Data from Supabase ===
-const { data: catalogData } = await useAsyncData('home-catalog', async () => {
+const { data: catalogData, refresh: refreshHome } = await useAsyncData('home-catalog', async () => {
   const [gamesRes, flashRes, promoRes, bestRes, allAvailRes] = await Promise.all([
     supabase.from('games').select('*').order('created_at', { ascending: true }),
     supabase
@@ -70,14 +70,6 @@ const promoHighlights = computed(() => catalogData.value?.promoAccounts || [])
 const bestHighlights = computed(() => catalogData.value?.bestAccounts || [])
 const availableAccounts = computed(() => catalogData.value?.availableAccounts || [])
 
-const genreMap = computed(() => {
-  const map = {}
-  games.value.forEach((g) => {
-    map[g.name] = g.genre
-  })
-  return map
-})
-
 const getGameCount = (gameName) =>
   availableAccounts.value.filter(a => a.game === gameName).length
 
@@ -92,16 +84,16 @@ const heroSlides = computed(() => [
     id: 'welcome',
     badge: 'Verified Gaming Account & Rekber Marketplace',
     badgeIcon: ShieldCheck,
-    title: 'Selamat datang di Zenpoint, tempat jual akun termurah dan terpercaya.',
+    title: 'Selamat datang di Zenpoin, tempat jual akun termurah dan terpercaya.',
     subtitle:
       'Seluruh transaksi diproses secara aman (secure) dan terverifikasi langsung bersama Admin resmi melalui WhatsApp.',
-    primaryLabel: 'Eksplorasi Katalog',
-    primaryTo: '/katalog',
+    primaryLabel: 'Eksplorasi Marketplace',
+    primaryTo: '/marketplace',
     secondaryLabel: 'Cara Amanin Akun',
     secondaryTo: '/amanin-akun',
     secondaryIcon: ShieldCheck,
     image: '/images/hero-showcase.jpg',
-    imageAlt: 'Etalase akun game ZEN POIN',
+    imageAlt: 'Etalase akun game ZENPOIN',
     showFlashCountdown: false,
   },
   {
@@ -109,7 +101,7 @@ const heroSlides = computed(() => [
     badge: isFlashSaleLive.value ? 'Flash Sale Sedang Berlangsung' : 'Penawaran Harga Spesial',
     badgeIcon: Zap,
     title: isFlashSaleLive.value
-      ? (flashSaleSettings.value?.title || 'Flash Sale Spesial ZEN POIN')
+      ? (flashSaleSettings.value?.title || 'Flash Sale Spesial ZENPOIN')
       : 'Koleksi Akun Promo & Flash Sale Pilihan.',
     subtitle:
       'Harga terpangkas khusus dalam waktu terbatas. Amankan akun incaran Anda langsung melalui WhatsApp Admin resmi.',
@@ -119,7 +111,7 @@ const heroSlides = computed(() => [
     secondaryTo: '/promo',
     secondaryIcon: Tag,
     image: '/images/accounts/ml-collector.jpg',
-    imageAlt: 'Promo Flash Sale akun game pilihan ZEN POIN',
+    imageAlt: 'Promo Flash Sale akun game pilihan ZENPOIN',
     showFlashCountdown: true,
   },
   {
@@ -135,7 +127,7 @@ const heroSlides = computed(() => [
     secondaryTo: '/amanin-akun',
     secondaryIcon: ShieldCheck,
     image: '/images/accounts/val-radiant.jpg',
-    imageAlt: 'Layanan MC dan Rekber terpercaya ZEN POIN',
+    imageAlt: 'Layanan MC dan Rekber terpercaya ZENPOIN',
     showFlashCountdown: false,
   },
 ])
@@ -170,83 +162,68 @@ const resumeCarousel = () => {
 }
 
 // === Live Operational Hours (WIB / Asia/Jakarta) ===
-const currentTimeWib = ref('--:--:--')
-const currentHourWib = ref(null)
-const isClockReady = ref(false)
-let clockInterval = null
-
-const updateWibClock = () => {
-  const now = new Date()
-  const formatter = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Jakarta',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  })
-  const parts = formatter.formatToParts(now)
-  const hh = parts.find(p => p.type === 'hour')?.value ?? '00'
-  const mm = parts.find(p => p.type === 'minute')?.value ?? '00'
-  const ss = parts.find(p => p.type === 'second')?.value ?? '00'
-  const hourNum = Number(hh) % 24
-
-  currentTimeWib.value = `${String(hourNum).padStart(2, '0')}:${mm}:${ss}`
-  currentHourWib.value = hourNum
-  isClockReady.value = true
-}
+const {
+  currentTimeWib,
+  isClockReady,
+  activeAdmin,
+  fallbackAdmin,
+  isAnyOnline,
+  isAdmin1Online,
+  isAdmin2Online,
+  startWibClock,
+} = useWibClock()
 
 onMounted(() => {
-  updateWibClock()
-  clockInterval = setInterval(updateWibClock, 1000)
+  refreshHome()
+  startWibClock()
   fetchFlashSaleSettings()
   startFlashSaleClock()
   startCarousel()
 })
 
 onBeforeUnmount(() => {
-  if (clockInterval) clearInterval(clockInterval)
   if (carouselInterval) clearInterval(carouselInterval)
-})
-
-const isShift1Online = computed(() => {
-  if (currentHourWib.value === null) return false
-  return currentHourWib.value >= 7 && currentHourWib.value < 18
-})
-
-const isShift2Online = computed(() => {
-  if (currentHourWib.value === null) return false
-  return currentHourWib.value >= 18 || currentHourWib.value < 4
 })
 
 const adminShifts = computed(() => [
   {
-    id: 'shift-1',
-    name: 'Admin Shift 1',
-    schedule: '07.00 – 18.00 WIB',
-    role: 'Transaksi & Rekber Siang',
-    online: isShift1Online.value,
+    ...ADMIN_1,
+    online: isAdmin1Online.value,
     waUrl: buildWhatsAppUrl(
-      'Halo Admin ZEN POIN (Shift 1), saya ingin menanyakan stok akun atau layanan rekber.'
+      ADMIN_1.phone,
+      'Halo Admin 1 ZENPOIN, saya ingin menanyakan stok akun atau layanan transaksi.'
     ),
   },
   {
-    id: 'shift-2',
-    name: 'Admin Shift 2',
-    schedule: '18.00 – 04.00 WIB',
-    role: 'Transaksi & Rekber Malam',
-    online: isShift2Online.value,
+    ...ADMIN_2,
+    online: isAdmin2Online.value,
     waUrl: buildWhatsAppUrl(
-      'Halo Admin ZEN POIN (Shift 2), saya ingin menanyakan stok akun atau layanan rekber.'
+      ADMIN_2.phone,
+      'Halo Admin 2 ZENPOIN, saya ingin menanyakan stok akun atau layanan transaksi.'
     ),
   },
 ])
+
+const giveSkinWaUrl = computed(() =>
+  buildWhatsAppUrl(
+    fallbackAdmin.value.phone,
+    'Halo Admin ZENPOIN, saya ingin konsultasi dan memesan Jasa In-Game (Give Skin / Starlight / lainnya). Mohon info harga dan prosesnya.'
+  )
+)
+
+const rekberWaUrl = computed(() =>
+  buildWhatsAppUrl(
+    fallbackAdmin.value.phone,
+    'Halo Admin ZENPOIN, saya ingin menggunakan Jasa MC / Rekber untuk transaksi akun game. Mohon info fee dan prosedurnya.'
+  )
+)
 </script>
 
 <template>
   <div class="space-y-16 sm:space-y-20">
     <!-- 1. Hero Horizontal Auto-Carousel (6000ms) -->
     <section
-      aria-label="Sorotan Utama ZEN POIN"
+      aria-label="Sorotan Utama ZENPOIN"
       @mouseenter="pauseCarousel"
       @mouseleave="resumeCarousel"
       class="relative overflow-hidden rounded-3xl bg-white/80 dark:bg-gradient-to-br dark:from-purple-950/90 dark:via-slate-900/95 dark:to-crimson-950/75 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/50 shadow-sm dark:shadow-none"
@@ -417,7 +394,6 @@ const adminShifts = computed(() => [
           v-for="item in flashSaleHighlights"
           :key="item.id"
           :account="item"
-          :genre="genreMap[item.game] || ''"
         />
       </div>
     </section>
@@ -496,8 +472,8 @@ const adminShifts = computed(() => [
               rel="noopener noreferrer"
               class="w-full py-2.5 px-5 rounded-full text-sm font-semibold text-white bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 shadow-sm shadow-crimson-500/20 dark:shadow-[0_0_20px_rgba(225,29,72,0.35)] inline-flex items-center justify-center gap-2 transition-all duration-200"
             >
-              <MessageCircle class="w-4 h-4" />
-              <span>Hubungi Admin via WhatsApp</span>
+              <MessageCircle class="w-4 h-4 shrink-0" />
+              <span>Hubungi {{ shift.name }} ({{ shift.displayPhone }})</span>
             </a>
 
             <template v-else>
@@ -507,8 +483,8 @@ const adminShifts = computed(() => [
                 aria-disabled="true"
                 class="w-full py-2.5 px-5 rounded-full text-sm font-semibold text-slate-500 dark:text-slate-400 bg-slate-200/80 dark:bg-slate-800/70 border border-slate-300/60 dark:border-slate-700/60 inline-flex items-center justify-center gap-2 pointer-events-none opacity-50"
               >
-                <MessageCircle class="w-4 h-4" />
-                <span>Hubungi Admin via WhatsApp</span>
+                <MessageCircle class="w-4 h-4 shrink-0" />
+                <span>Hubungi {{ shift.name }} ({{ shift.displayPhone }})</span>
               </button>
               <p class="text-xs text-slate-500 dark:text-slate-400 text-center">
                 Admin sedang istirahat dan tidak dapat dihubungi di luar jam kerja
@@ -526,7 +502,7 @@ const adminShifts = computed(() => [
           Tentang JB
         </h2>
         <p class="text-sm text-slate-600 dark:text-slate-400">
-          Ringkasan layanan jual beli akun dan pendampingan transaksi resmi di ZenPoint.
+          Ringkasan layanan jual beli akun dan pendampingan transaksi resmi di Zenpoin.
         </p>
       </div>
 
@@ -541,28 +517,53 @@ const adminShifts = computed(() => [
               All Akun Game Populer
             </h3>
             <p class="text-base text-slate-600 dark:text-slate-300 leading-relaxed">
-              ZenPoint menyediakan All Akun seperti (<strong class="font-bold text-slate-900 dark:text-slate-50">Akun ML, FF, PUBG, HOK, COC</strong>).
+              Zenpoin menyediakan All Akun seperti (<strong class="font-bold text-slate-900 dark:text-slate-50">Akun ML, FF, PUBG, HOK, COC</strong>).
             </p>
           </div>
         </article>
 
         <!-- Bento Card 2 -->
         <article class="p-7 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none flex flex-col justify-between gap-6">
-          <span class="w-11 h-11 rounded-2xl bg-crimson-50 dark:bg-crimson-950/60 text-crimson-600 dark:text-crimson-400 grid place-items-center">
-            <Sparkles class="w-5 h-5" />
-          </span>
+          <div class="space-y-5">
+            <span class="w-11 h-11 rounded-2xl bg-crimson-50 dark:bg-crimson-950/60 text-crimson-600 dark:text-crimson-400 grid place-items-center">
+              <Sparkles class="w-5 h-5" />
+            </span>
+            <div class="space-y-2">
+              <h3 class="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
+                Jasa In-Game
+              </h3>
+              <p class="text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+                Zenpoin juga menyediakan Jasa (<em class="italic text-slate-900 dark:text-slate-100">Give Skin, Starlight, DLL</em>).
+              </p>
+            </div>
+          </div>
+
           <div class="space-y-2">
-            <h3 class="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
-              Jasa In-Game
-            </h3>
-            <p class="text-base text-slate-600 dark:text-slate-300 leading-relaxed">
-              ZenPoint juga menyediakan Jasa (<em class="italic text-slate-900 dark:text-slate-100">Give Skin, Starlight, DLL</em>).
+            <a
+              :href="giveSkinWaUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold text-white bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 shadow-sm shadow-crimson-500/20 dark:shadow-[0_0_20px_rgba(225,29,72,0.3)] transition-colors"
+            >
+              <MessageCircle class="w-4 h-4 shrink-0" />
+              <span>Tanya Jasa via WhatsApp</span>
+            </a>
+            <p class="text-[11px] text-center text-slate-500 dark:text-slate-400">
+              <template v-if="isClockReady && isAnyOnline && activeAdmin">
+                Dialihkan ke {{ activeAdmin.name }} — Online
+              </template>
+              <template v-else-if="isClockReady">
+                Offline · Fallback ke Admin 1
+              </template>
+              <template v-else>
+                Transaksi resmi via WhatsApp Admin
+              </template>
             </p>
           </div>
         </article>
 
         <!-- Bento Card 3 -->
-        <article class="md:col-span-3 p-7 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+        <article class="md:col-span-3 p-7 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div class="flex flex-col sm:flex-row sm:items-center gap-5">
             <span class="w-12 h-12 rounded-2xl bg-purple-100 dark:bg-purple-950/80 text-purple-800 dark:text-purple-200 grid place-items-center shrink-0">
               <Scale class="w-5 h-5" />
@@ -572,17 +573,42 @@ const adminShifts = computed(() => [
                 Jasa MC / Rekber Terpercaya
               </h3>
               <p class="text-base text-slate-600 dark:text-slate-300 leading-relaxed">
-                ZenPoint juga menyediakan Jasa MC/Rekber terpercaya dengan <strong class="font-bold text-crimson-600 dark:text-crimson-400">Fee Termurah &amp; Ramah di Kantong</strong>.
+                Zenpoin juga menyediakan Jasa MC/Rekber terpercaya dengan <strong class="font-bold text-crimson-600 dark:text-crimson-400">Fee Termurah &amp; Ramah di Kantong</strong>.
               </p>
             </div>
           </div>
-          <NuxtLink
-            to="/amanin-akun"
-            class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-purple-950/70 border border-slate-200/80 dark:border-purple-900/50 hover:border-crimson-500/50 transition-colors whitespace-nowrap shrink-0"
-          >
-            <span>Panduan Amanin Akun</span>
-            <ChevronRight class="w-4 h-4" />
-          </NuxtLink>
+
+          <div class="flex flex-col sm:items-end gap-2 shrink-0">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <a
+                :href="rekberWaUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold text-white bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 shadow-sm shadow-crimson-500/20 dark:shadow-[0_0_20px_rgba(225,29,72,0.3)] transition-colors whitespace-nowrap"
+              >
+                <MessageCircle class="w-4 h-4 shrink-0" />
+                <span>Pesan Jasa MC / Rekber</span>
+              </a>
+              <NuxtLink
+                to="/amanin-akun"
+                class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-purple-950/70 border border-slate-200/80 dark:border-purple-900/50 hover:border-crimson-500/50 transition-colors whitespace-nowrap"
+              >
+                <span>Panduan Amanin Akun</span>
+                <ChevronRight class="w-4 h-4" />
+              </NuxtLink>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">
+              <template v-if="isClockReady && isAnyOnline && activeAdmin">
+                Jasa MC / Rekber dialihkan ke {{ activeAdmin.name }} ({{ activeAdmin.displayPhone }}) — Online
+              </template>
+              <template v-else-if="isClockReady">
+                Sedang offline (04.00–07.00 WIB) · Fallback ke Admin 1 ({{ ADMIN_1.displayPhone }})
+              </template>
+              <template v-else>
+                Transaksi resmi via WhatsApp Admin 1 / Admin 2
+              </template>
+            </p>
+          </div>
         </article>
       </div>
     </section>
@@ -599,7 +625,7 @@ const adminShifts = computed(() => [
           </p>
         </div>
         <NuxtLink
-          to="/katalog"
+          to="/marketplace"
           class="hidden sm:inline-flex items-center gap-1 text-sm font-semibold text-crimson-600 dark:text-crimson-400 hover:underline whitespace-nowrap shrink-0"
         >
           <span>Semua game</span>
@@ -611,20 +637,15 @@ const adminShifts = computed(() => [
         <NuxtLink
           v-for="game in games"
           :key="game.id"
-          :to="{ path: '/katalog', query: { game: game.name } }"
+          :to="{ path: '/marketplace', query: { game: game.name } }"
           class="group p-4 sm:p-5 rounded-2xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none transition-all duration-200 hover:-translate-y-0.5 hover:border-crimson-500/50 flex flex-col gap-3.5"
         >
-          <div class="flex items-center justify-between gap-2">
-            <GameIcon
-              :src="game.icon_url"
-              :alt="game.name"
-              size-class="w-12 h-12"
-              rounded-class="rounded-2xl"
-            />
-            <span class="px-2.5 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950/90 text-purple-900 dark:text-purple-200 text-[11px] font-medium whitespace-nowrap">
-              {{ game.genre }}
-            </span>
-          </div>
+          <GameIcon
+            :src="game.icon_url"
+            :alt="game.name"
+            size-class="w-12 h-12"
+            rounded-class="rounded-2xl"
+          />
 
           <div class="space-y-0.5">
             <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50 leading-snug truncate">
@@ -664,7 +685,6 @@ const adminShifts = computed(() => [
           v-for="item in promoHighlights"
           :key="item.id"
           :account="item"
-          :genre="genreMap[item.game] || ''"
         />
       </div>
     </section>
@@ -682,10 +702,10 @@ const adminShifts = computed(() => [
           </h2>
         </div>
         <NuxtLink
-          to="/katalog"
+          to="/marketplace"
           class="inline-flex items-center gap-1 text-sm font-semibold text-crimson-600 dark:text-crimson-400 hover:underline whitespace-nowrap shrink-0"
         >
-          <span>Buka katalog</span>
+          <span>Buka marketplace</span>
           <ChevronRight class="w-4 h-4" />
         </NuxtLink>
       </div>
@@ -695,7 +715,6 @@ const adminShifts = computed(() => [
           v-for="item in bestHighlights"
           :key="item.id"
           :account="item"
-          :genre="genreMap[item.game] || ''"
         />
       </div>
       <div

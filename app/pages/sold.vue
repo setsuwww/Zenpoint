@@ -2,31 +2,25 @@
 import { CheckCircle2, ArrowRight } from 'lucide-vue-next'
 
 useHead({
-  title: 'Riwayat Terjual — ZEN POIN',
+  title: 'Riwayat Terjual — ZENPOIN',
 })
 
 const supabase = useSupabase()
 
-const { data: soldData } = await useAsyncData('sold-data', async () => {
-  const [gamesRes, accountsRes] = await Promise.all([
-    supabase.from('games').select('*'),
-    supabase.from('accounts').select('*').eq('status', 'sold').order('created_at', { ascending: false }),
-  ])
-  return {
-    games: gamesRes.data || [],
-    accounts: accountsRes.data || [],
-  }
+const { data: soldData, refresh } = await useAsyncData('sold-data', async () => {
+  const { data } = await supabase
+    .from('accounts')
+    .select('*')
+    .eq('status', 'sold')
+    .order('created_at', { ascending: false })
+  return data || []
 })
 
-const genreMap = computed(() => {
-  const map = {}
-  ;(soldData.value?.games || []).forEach((g) => {
-    map[g.name] = g.genre
-  })
-  return map
+onMounted(() => {
+  refresh()
 })
 
-const soldAccounts = computed(() => soldData.value?.accounts || [])
+const soldAccounts = computed(() => soldData.value || [])
 </script>
 
 <template>
@@ -42,7 +36,7 @@ const soldAccounts = computed(() => soldData.value?.accounts || [])
           Akun yang Sudah Terjual
         </h1>
         <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400">
-          Dokumentasi transaksi yang telah berhasil diserahterimakan secara aman melalui ZEN POIN.
+          Dokumentasi transaksi yang telah berhasil diserahterimakan secara aman melalui ZENPOIN.
         </p>
       </div>
 
@@ -57,7 +51,6 @@ const soldAccounts = computed(() => soldData.value?.accounts || [])
         v-for="item in soldAccounts"
         :key="item.id"
         :account="item"
-        :genre="genreMap[item.game] || ''"
       />
     </section>
 
@@ -70,7 +63,7 @@ const soldAccounts = computed(() => soldData.value?.accounts || [])
         Belum ada riwayat akun terjual yang tercatat.
       </p>
       <NuxtLink
-        to="/katalog"
+        to="/marketplace"
         class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 text-white transition-colors"
       >
         <span>Lihat stok tersedia</span>

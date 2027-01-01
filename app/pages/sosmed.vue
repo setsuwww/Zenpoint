@@ -1,7 +1,7 @@
 <script setup>
 import { ArrowUpRight, Video, Youtube, Facebook, Instagram, AtSign } from 'lucide-vue-next'
 
-useHead({ title: 'Sosmed Resmi Owner — ZEN POIN' })
+useHead({ title: 'Sosmed Resmi Owner — ZENPOIN' })
 
 const supabase = useSupabase()
 
@@ -30,7 +30,7 @@ const getPlatformIcon = (platform) => {
         Sosial Media Resmi Owner
       </h1>
       <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-        Pastikan Anda hanya bertransaksi dan menghubungi akun sosial media resmi Zen Poin di bawah ini untuk menghindari penipuan.
+        Pastikan Anda hanya bertransaksi dan menghubungi akun sosial media resmi Zenpoin di bawah ini untuk menghindari penipuan.
       </p>
     </section>
 

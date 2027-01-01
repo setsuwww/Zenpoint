@@ -1,9 +1,7 @@
 <script setup>
 import {
-  Search,
   Filter,
   ArrowUpDown,
-  X,
   LayoutGrid,
   RotateCcw,
 } from 'lucide-vue-next'
@@ -25,15 +23,7 @@ const props = defineProps({
     type: Number,
     default: 0,
   },
-  search: {
-    type: String,
-    default: '',
-  },
   selectedGame: {
-    type: String,
-    default: 'all',
-  },
-  selectedGenre: {
     type: String,
     default: 'all',
   },
@@ -44,32 +34,20 @@ const props = defineProps({
 })
 
 const emit = defineEmits([
-  'update:search',
   'update:selectedGame',
-  'update:selectedGenre',
   'update:sortBy',
   'reset',
 ])
 
-const availableGenres = computed(() => {
-  const unique = new Set()
-  props.games.forEach((g) => {
-    if (g.genre) unique.add(g.genre)
-  })
-  return Array.from(unique)
-})
-
 const hasActiveFilter = computed(() =>
-  Boolean(props.search.trim()) ||
   props.selectedGame !== 'all' ||
-  props.selectedGenre !== 'all' ||
   props.sortBy !== 'newest'
 )
 </script>
 
 <template>
   <div class="space-y-5">
-    <!-- Apple-style Horizontal Game Bar -->
+    <!-- Barisan Pill Game Horizontal (Atas) -->
     <div class="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
       <!-- All Games Pill -->
       <button
@@ -99,7 +77,7 @@ const hasActiveFilter = computed(() =>
         </div>
       </button>
 
-      <!-- Dynamic Games from Supabase -->
+      <!-- Dynamic Games from Supabase (Tanpa Genre) -->
       <button
         v-for="game in games"
         :key="game.id"
@@ -122,78 +100,56 @@ const hasActiveFilter = computed(() =>
             class="text-[11px] tabular-nums"
             :class="selectedGame === game.name ? 'text-crimson-100' : 'text-slate-500 dark:text-slate-400'"
           >
-            {{ game.genre }}
-            <span aria-hidden="true"> · </span>
-            {{ countsByGame[game.name] || 0 }}
+            {{ countsByGame[game.name] || 0 }} akun tersedia
           </div>
         </div>
       </button>
     </div>
 
-    <!-- Smart Control Bar (Search, Genre Filter, Sort) -->
-    <div class="p-3 sm:p-4 rounded-2xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none flex flex-col lg:flex-row lg:items-center gap-3">
-      <!-- Instant Search -->
-      <div class="relative flex-1 min-w-0">
-        <Search class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-        <input
-          :value="search"
-          @input="emit('update:search', $event.target.value)"
-          type="text"
-          placeholder="Cari judul akun, spesifikasi skin/hero, atau kode..."
-          class="w-full pl-10 pr-9 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-purple-900/40 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-crimson-500/70 focus:ring-2 focus:ring-crimson-500/20 transition-colors"
-        />
-        <button
-          v-if="search"
-          type="button"
-          @click="emit('update:search', '')"
-          aria-label="Bersihkan pencarian"
-          class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-        >
-          <X class="w-4 h-4" />
-        </button>
-      </div>
-
-      <!-- Genre Filter & Smart Sort -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:flex items-center gap-2.5 shrink-0">
+    <!-- Clean Control Bar (Filter Game & Urutkan Harga) -->
+    <div class="p-3 sm:p-4 rounded-2xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-purple-900/40 shadow-sm dark:shadow-none flex flex-col sm:flex-row sm:items-center gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
+        <!-- Dropdown 1: Filter Game Dinamis -->
         <div class="relative">
           <Filter class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <select
-            :value="selectedGenre"
-            @change="emit('update:selectedGenre', $event.target.value)"
-            aria-label="Filter genre game"
-            class="w-full lg:w-44 pl-10 pr-8 py-2.5 rounded-xl text-sm font-medium bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-purple-900/40 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-crimson-500/70 focus:ring-2 focus:ring-crimson-500/20 transition-colors"
+            :value="selectedGame"
+            @change="emit('update:selectedGame', $event.target.value)"
+            aria-label="Filter game"
+            class="w-full pl-10 pr-8 py-2.5 rounded-xl text-sm font-medium bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-purple-900/40 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-crimson-500/70 focus:ring-2 focus:ring-crimson-500/20 transition-colors"
           >
-            <option value="all">Semua Genre</option>
-            <option v-for="genre in availableGenres" :key="genre" :value="genre">
-              {{ genre }}
+            <option value="all">Semua Game</option>
+            <option v-for="game in games" :key="game.id" :value="game.name">
+              {{ game.name }}
             </option>
           </select>
         </div>
 
+        <!-- Dropdown 2: Urutkan Harga -->
         <div class="relative">
           <ArrowUpDown class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <select
             :value="sortBy"
             @change="emit('update:sortBy', $event.target.value)"
-            aria-label="Urutkan akun"
-            class="w-full lg:w-64 pl-10 pr-8 py-2.5 rounded-xl text-sm font-medium bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-purple-900/40 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-crimson-500/70 focus:ring-2 focus:ring-crimson-500/20 transition-colors"
+            aria-label="Urutkan harga"
+            class="w-full pl-10 pr-8 py-2.5 rounded-xl text-sm font-medium bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-purple-900/40 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-crimson-500/70 focus:ring-2 focus:ring-crimson-500/20 transition-colors"
           >
             <option value="newest">Terbaru</option>
             <option value="price-asc">Harga: Termurah ke Termahal</option>
             <option value="price-desc">Harga: Termahal ke Termurah</option>
           </select>
         </div>
-
-        <button
-          v-if="hasActiveFilter"
-          type="button"
-          @click="emit('reset')"
-          class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-crimson-600 dark:text-crimson-400 bg-crimson-50 dark:bg-crimson-950/40 border border-crimson-200 dark:border-crimson-900/50 hover:bg-crimson-100 dark:hover:bg-crimson-950/70 transition-colors whitespace-nowrap"
-        >
-          <RotateCcw class="w-3.5 h-3.5" />
-          <span>Reset</span>
-        </button>
       </div>
+
+      <button
+        v-if="hasActiveFilter"
+        type="button"
+        @click="emit('reset')"
+        class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold text-crimson-600 dark:text-crimson-400 bg-crimson-50 dark:bg-crimson-950/40 border border-crimson-200 dark:border-crimson-900/50 hover:bg-crimson-100 dark:hover:bg-crimson-950/70 transition-colors whitespace-nowrap shrink-0"
+      >
+        <RotateCcw class="w-3.5 h-3.5" />
+        <span>Reset</span>
+      </button>
     </div>
 
     <!-- Result Count Strip -->
@@ -201,10 +157,8 @@ const hasActiveFilter = computed(() =>
       <span>
         Menampilkan <strong class="text-slate-900 dark:text-slate-100 font-semibold">{{ filteredCount }}</strong> dari {{ totalCount }} akun
       </span>
-      <span v-if="selectedGame !== 'all' || selectedGenre !== 'all'" class="text-purple-700 dark:text-purple-300 font-medium">
-        <template v-if="selectedGame !== 'all'">{{ selectedGame }}</template>
-        <template v-if="selectedGame !== 'all' && selectedGenre !== 'all'"> · </template>
-        <template v-if="selectedGenre !== 'all'">{{ selectedGenre }}</template>
+      <span v-if="selectedGame !== 'all'" class="text-purple-700 dark:text-purple-300 font-medium">
+        {{ selectedGame }}
       </span>
     </div>
   </div>

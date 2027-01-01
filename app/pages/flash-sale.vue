@@ -9,7 +9,7 @@ import {
 } from 'lucide-vue-next'
 
 useHead({
-  title: 'Flash Sale — ZEN POIN',
+  title: 'Flash Sale — ZENPOIN',
 })
 
 const supabase = useSupabase()
@@ -22,33 +22,18 @@ const {
   fetchSettings,
 } = useFlashSale()
 
-const { data: flashData } = await useAsyncData('flash-sale-page', async () => {
-  const [gamesRes, accountsRes] = await Promise.all([
-    supabase.from('games').select('*').order('created_at', { ascending: true }),
-    supabase
-      .from('accounts')
-      .select('*')
-      .eq('status', 'available')
-      .eq('is_flash_sale', true)
-      .order('created_at', { ascending: false }),
-  ])
+const { data: flashData, refresh: refreshFlash } = await useAsyncData('flash-sale-page', async () => {
+  const { data } = await supabase
+    .from('accounts')
+    .select('*')
+    .eq('status', 'available')
+    .eq('is_flash_sale', true)
+    .order('created_at', { ascending: false })
 
-  return {
-    games: gamesRes.data || [],
-    accounts: accountsRes.data || [],
-  }
+  return data || []
 })
 
-const games = computed(() => flashData.value?.games || [])
-const flashAccounts = computed(() => flashData.value?.accounts || [])
-
-const genreMap = computed(() => {
-  const map = {}
-  games.value.forEach((g) => {
-    map[g.name] = g.genre
-  })
-  return map
-})
+const flashAccounts = computed(() => flashData.value || [])
 
 const countdownBlocks = computed(() => [
   { label: 'Hari', value: timeParts.value.days },
@@ -58,6 +43,7 @@ const countdownBlocks = computed(() => [
 ])
 
 onMounted(() => {
+  refreshFlash()
   fetchSettings()
   startClock()
 })
@@ -76,7 +62,7 @@ onMounted(() => {
         <div class="space-y-4 max-w-2xl">
           <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-crimson-600/15 border border-crimson-500/40 text-crimson-600 dark:text-crimson-300 text-xs font-semibold">
             <Zap class="w-4 h-4 shrink-0" />
-            <span>{{ isLive ? 'Event Aktif · Waktu Terbatas' : 'Event Flash Sale ZEN POIN' }}</span>
+            <span>{{ isLive ? 'Event Aktif · Waktu Terbatas' : 'Event Flash Sale ZENPOIN' }}</span>
           </div>
 
           <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50 leading-[1.12] [text-wrap:balance]">
@@ -144,10 +130,10 @@ onMounted(() => {
         </div>
 
         <NuxtLink
-          to="/katalog"
+          to="/marketplace"
           class="inline-flex items-center gap-1.5 text-sm font-semibold text-crimson-600 dark:text-crimson-400 hover:underline whitespace-nowrap"
         >
-          <span>Lihat semua katalog</span>
+          <span>Lihat semua Marketplace</span>
           <ArrowRight class="w-4 h-4" />
         </NuxtLink>
       </div>
@@ -157,7 +143,6 @@ onMounted(() => {
           v-for="item in flashAccounts"
           :key="item.id"
           :account="item"
-          :genre="genreMap[item.game] || ''"
         />
       </div>
     </section>
@@ -177,18 +162,18 @@ onMounted(() => {
         </h2>
         <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
           {{ !isLive
-            ? 'Nantikan jadwal Flash Sale berikutnya dari Admin ZEN POIN. Sementara itu, Anda tetap bisa menjelajahi stok terbaru dan penawaran promo reguler.'
-            : 'Seluruh unit Flash Sale sedang diperbarui. Silakan cek katalog reguler atau halaman promo untuk penawaran menarik lainnya.' }}
+            ? 'Nantikan jadwal Flash Sale berikutnya dari Admin ZENPOIN. Sementara itu, Anda tetap bisa menjelajahi stok terbaru dan penawaran promo reguler.'
+            : 'Seluruh unit Flash Sale sedang diperbarui. Silakan cek Marketplace reguler atau halaman promo untuk penawaran menarik lainnya.' }}
         </p>
       </div>
 
       <div class="flex flex-wrap items-center justify-center gap-3">
         <NuxtLink
-          to="/katalog"
+          to="/marketplace"
           class="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-semibold text-white bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 shadow-sm shadow-crimson-500/20 dark:shadow-[0_0_20px_rgba(225,29,72,0.35)] transition-all duration-200 whitespace-nowrap"
         >
           <Layers class="w-4 h-4" />
-          <span>Jelajahi Katalog</span>
+          <span>Jelajahi Marketplace</span>
         </NuxtLink>
         <NuxtLink
           to="/promo"

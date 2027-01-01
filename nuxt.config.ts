@@ -5,7 +5,7 @@ export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
   app: {
     head: {
-      title: "ZEN POIN — Katalog Akun Game Terverifikasi",
+      title: "ZENPOIN — Marketplace Akun Game Terverifikasi",
       htmlAttrs: {
         lang: "id",
         class: "dark",
@@ -15,7 +15,7 @@ export default defineNuxtConfig({
         { name: "viewport", content: "width=device-width, initial-scale=1" },
         {
           name: "description",
-          content: "Transaksi Aman & Terverifikasi Langsung via WhatsApp Admin. Katalog akun game terpercaya dengan harga transparan.",
+          content: "Transaksi Aman (Secure) & Terverifikasi Langsung via WhatsApp Admin. Marketplace akun game terpercaya dengan harga transparan.",
         },
       ],
       link: [

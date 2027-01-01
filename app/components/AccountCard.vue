@@ -6,13 +6,18 @@ const props = defineProps({
     type: Object,
     required: true,
   },
-  genre: {
-    type: String,
-    default: '',
-  },
 })
 
 const { isLive: isFlashSaleLive } = useFlashSale()
+const {
+  isClockReady,
+  activeAdmin,
+  fallbackAdmin,
+  isAnyOnline,
+  isAdmin1Online,
+  isAdmin2Online,
+  startWibClock,
+} = useWibClock()
 
 const imgEl = ref(null)
 const imageLoaded = ref(false)
@@ -35,7 +40,10 @@ watch(() => props.account.cover_image, () => {
   nextTick(checkCached)
 })
 
-onMounted(checkCached)
+onMounted(() => {
+  checkCached()
+  startWibClock()
+})
 
 const hasActiveFlashSale = computed(() =>
   isFlashSaleLive.value &&
@@ -44,9 +52,16 @@ const hasActiveFlashSale = computed(() =>
   Boolean(props.account.flash_sale_price)
 )
 
+const hasNormalPromo = computed(() =>
+  !hasActiveFlashSale.value &&
+  props.account.status !== 'sold' &&
+  Boolean(props.account.is_promo) &&
+  Boolean(props.account.promo_price)
+)
+
 const displayPrice = computed(() => {
   if (hasActiveFlashSale.value) return props.account.flash_sale_price
-  if (props.account.is_promo && props.account.promo_price) return props.account.promo_price
+  if (hasNormalPromo.value) return props.account.promo_price
   return props.account.price
 })
 
@@ -57,20 +72,39 @@ const discountPercent = computed(() => {
   return calcDiscountPercent(props.account.price, displayPrice.value)
 })
 
-const waLink = computed(() => {
-  const finalPrice = formatRupiah(displayPrice.value)
-  const label = hasActiveFlashSale.value ? ' (Harga Flash Sale)' : ''
+const orderMessage = computed(() => {
+  const priceLabel = hasActiveFlashSale.value
+    ? '(Harga Flash Sale)'
+    : hasNormalPromo.value
+      ? '(Harga Promo)'
+      : ''
 
-  const message =
-    `Halo Admin ZEN POIN, saya ingin memesan akun berikut:\n\n` +
-    `Game: ${props.account.game}\n` +
-    `Judul: ${props.account.title}\n` +
-    `Kode/ID: ${props.account.code} (${props.account.account_id})\n` +
-    `Harga: ${finalPrice}${label}\n\n` +
-    `Apakah akun ini masih tersedia?`
-
-  return buildWhatsAppUrl(message)
+  return buildAccountOrderMessage({
+    game: props.account.game,
+    title: props.account.title,
+    code: props.account.code,
+    accountId: props.account.account_id,
+    formattedPrice: formatRupiah(displayPrice.value),
+    priceLabel,
+  })
 })
+
+const primaryWaLink = computed(() =>
+  buildWhatsAppUrl(fallbackAdmin.value.phone, orderMessage.value)
+)
+
+const manualAdminOptions = computed(() => [
+  {
+    ...ADMIN_1,
+    online: isAdmin1Online.value,
+    url: buildWhatsAppUrl(ADMIN_1.phone, orderMessage.value),
+  },
+  {
+    ...ADMIN_2,
+    online: isAdmin2Online.value,
+    url: buildWhatsAppUrl(ADMIN_2.phone, orderMessage.value),
+  },
+])
 </script>
 
 <template>
@@ -155,10 +189,6 @@ const waLink = computed(() => {
           {{ account.code }}
           <span aria-hidden="true" class="mx-1">·</span>
           <span>ID {{ account.account_id }}</span>
-          <template v-if="genre">
-            <span aria-hidden="true" class="mx-1">·</span>
-            <span>{{ genre }}</span>
-          </template>
         </p>
         <h3 class="text-base font-bold text-slate-900 dark:text-slate-50 leading-snug line-clamp-2">
           {{ account.title }}
@@ -169,7 +199,7 @@ const waLink = computed(() => {
       </div>
 
       <!-- Price & CTA -->
-      <div class="pt-3 border-t border-slate-200/70 dark:border-purple-900/30 space-y-3.5">
+      <div class="pt-3 border-t border-slate-200/70 dark:border-purple-900/30 space-y-3">
         <div class="flex items-end justify-between gap-2">
           <div>
             <template v-if="hasDiscount">
@@ -194,23 +224,70 @@ const waLink = computed(() => {
           </span>
         </div>
 
+        <!-- Sold Out Badge -->
         <div
           v-if="account.status === 'sold'"
-          class="w-full py-2.5 px-4 rounded-full bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 text-sm font-medium inline-flex items-center justify-center gap-2"
+          aria-disabled="true"
+          class="w-full py-2.5 px-4 rounded-full bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 text-sm font-semibold inline-flex items-center justify-center gap-2 select-none"
         >
           <Calendar class="w-4 h-4" />
-          <span>Terjual {{ account.sold_date || 'sebelumnya' }}</span>
+          <span>Terjual (Sold Out)</span>
         </div>
-        <a
-          v-else
-          :href="waLink"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="w-full py-2.5 px-4 rounded-full text-sm font-semibold text-white bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 shadow-sm shadow-crimson-500/20 dark:shadow-[0_0_20px_rgba(225,29,72,0.35)] inline-flex items-center justify-center gap-2 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson-500"
-        >
-          <MessageCircle class="w-4 h-4" />
-          <span>Beli via WhatsApp</span>
-        </a>
+
+        <!-- Available: Smart Auto-Redirect + Manual Admin 1 / Admin 2 Pills -->
+        <div v-else class="space-y-2.5">
+          <a
+            :href="primaryWaLink"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="w-full py-2.5 px-4 rounded-full text-sm font-semibold text-white bg-crimson-600 hover:bg-crimson-700 dark:hover:bg-crimson-500 shadow-sm shadow-crimson-500/20 dark:shadow-[0_0_20px_rgba(225,29,72,0.35)] inline-flex items-center justify-center gap-2 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson-500"
+          >
+            <MessageCircle class="w-4 h-4 shrink-0" />
+            <span>Beli via WhatsApp</span>
+          </a>
+
+          <!-- Auto-Redirect Status Indicator -->
+          <div class="flex items-center justify-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-400">
+            <template v-if="isClockReady && isAnyOnline && activeAdmin">
+              <span class="relative flex h-2 w-2 shrink-0">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+              </span>
+              <span class="text-emerald-700 dark:text-emerald-400">
+                Dialihkan ke {{ activeAdmin.name }} — Online
+              </span>
+            </template>
+            <template v-else-if="isClockReady">
+              <span class="inline-flex h-2 w-2 rounded-full bg-slate-400 dark:bg-crimson-500/80 shrink-0" />
+              <span>Sedang offline (04.00–07.00 WIB) · Fallback Admin 1</span>
+            </template>
+            <template v-else>
+              <span>Transaksi resmi via WhatsApp Admin</span>
+            </template>
+          </div>
+
+          <!-- Optional Manual Admin Selector -->
+          <div class="grid grid-cols-2 gap-2">
+            <a
+              v-for="adm in manualAdminOptions"
+              :key="adm.id"
+              :href="adm.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              :title="`Chat ${adm.name} (${adm.displayPhone}) · ${adm.schedule}`"
+              class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold border transition-colors whitespace-nowrap"
+              :class="isClockReady && adm.online
+                ? 'bg-emerald-50/80 dark:bg-emerald-950/35 border-emerald-500/35 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100/90 dark:hover:bg-emerald-950/60'
+                : 'bg-slate-50 dark:bg-slate-950/60 border-slate-200/80 dark:border-purple-900/40 text-slate-600 dark:text-slate-400 hover:border-crimson-500/50 hover:text-crimson-600 dark:hover:text-crimson-400'"
+            >
+              <span
+                class="w-1.5 h-1.5 rounded-full shrink-0"
+                :class="isClockReady && adm.online ? 'bg-emerald-500' : 'bg-slate-400 dark:bg-slate-600'"
+              />
+              <span>{{ adm.shortLabel }}</span>
+            </a>
+          </div>
+        </div>
       </div>
     </div>
   </article>
