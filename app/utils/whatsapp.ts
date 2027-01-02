@@ -24,8 +24,8 @@ export const ZENPOIN_ADMINS: readonly [ZenpoinAdmin, ZenpoinAdmin] = [
     shortLabel: 'Admin 2',
     role: 'Transaksi & Rekber Malam',
     schedule: '18.00 – 04.00 WIB',
-    phone: '628987505526',
-    displayPhone: '0898-7505-526',
+    phone: '+6289675055262',
+    displayPhone: '0896-7505-5262',
   },
 ] as const
 
